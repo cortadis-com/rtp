@@ -18,7 +18,9 @@ use crate::errors::Code;
 use crate::ids::{AgentId, Principal};
 use crate::leads;
 use chrono::{DateTime, Duration, Utc};
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use std::fmt;
 
 /// Shortest offer a room may set.
 pub const OFFER_MIN: Duration = Duration::seconds(60);
@@ -30,7 +32,8 @@ pub const DEFAULT_LEASE: Duration = Duration::seconds(300);
 pub const MAX_HOPS: u32 = 2;
 
 /// How long an offer stands and how long a lease lasts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(into = "TimingWire", try_from = "TimingWire")]
 pub struct Timing {
     offer: Duration,
     lease: Duration,
@@ -43,6 +46,56 @@ pub enum TimingError {
     OfferTooShort,
     /// `lease` is shorter than `offer`.
     LeaseShorterThanOffer,
+}
+
+impl fmt::Display for TimingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OfferTooShort => f.write_str("offer is shorter than 60 seconds"),
+            Self::LeaseShorterThanOffer => f.write_str("lease is shorter than offer"),
+        }
+    }
+}
+
+/// Whole seconds: chrono's `Duration` has no serde impl in this crate.
+mod duration_secs {
+    use chrono::Duration;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(duration.num_seconds())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Duration, D::Error> {
+        let secs = i64::deserialize(deserializer)?;
+        Duration::try_seconds(secs)
+            .ok_or_else(|| serde::de::Error::custom("duration seconds out of range"))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct TimingWire {
+    #[serde(with = "duration_secs")]
+    offer_secs: Duration,
+    #[serde(with = "duration_secs")]
+    lease_secs: Duration,
+}
+
+impl From<Timing> for TimingWire {
+    fn from(timing: Timing) -> Self {
+        Self {
+            offer_secs: timing.offer,
+            lease_secs: timing.lease,
+        }
+    }
+}
+
+impl TryFrom<TimingWire> for Timing {
+    type Error = TimingError;
+
+    fn try_from(wire: TimingWire) -> Result<Self, Self::Error> {
+        Self::new(wire.offer_secs, wire.lease_secs)
+    }
 }
 
 impl Timing {
@@ -78,7 +131,8 @@ impl Default for Timing {
 }
 
 /// Where the thread is.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub enum Status {
     /// Offer number `offer` stands for `agent` until `ends`.
     Offered {
@@ -95,7 +149,8 @@ pub enum Status {
 }
 
 /// What the holder can do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(into = "MoveWire", from = "MoveWire")]
 pub enum Move {
     /// Accept offer number `n`.
     Accept(u32),
@@ -111,8 +166,47 @@ pub enum Move {
     Nominate(AgentId),
 }
 
+/// Internally tagged like [`Status`]: tuple variants cannot carry `tag = "type"` themselves.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type")]
+enum MoveWire {
+    Accept { offer: u32 },
+    Decline { offer: u32 },
+    Renew,
+    Release,
+    Finish,
+    Nominate { to: AgentId },
+}
+
+impl From<Move> for MoveWire {
+    fn from(mv: Move) -> Self {
+        match mv {
+            Move::Accept(offer) => Self::Accept { offer },
+            Move::Decline(offer) => Self::Decline { offer },
+            Move::Renew => Self::Renew,
+            Move::Release => Self::Release,
+            Move::Finish => Self::Finish,
+            Move::Nominate(to) => Self::Nominate { to },
+        }
+    }
+}
+
+impl From<MoveWire> for Move {
+    fn from(wire: MoveWire) -> Self {
+        match wire {
+            MoveWire::Accept { offer } => Self::Accept(offer),
+            MoveWire::Decline { offer } => Self::Decline(offer),
+            MoveWire::Renew => Self::Renew,
+            MoveWire::Release => Self::Release,
+            MoveWire::Finish => Self::Finish,
+            MoveWire::Nominate { to } => Self::Nominate(to),
+        }
+    }
+}
+
 /// What a call did, in order. The server can turn these into room events later.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub enum Happened {
     OfferMade {
         agent: AgentId,
@@ -195,7 +289,7 @@ impl Refusal {
 }
 
 /// One thread: a v1 run, with a ranked line of agents still to offer.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Thread {
     status: Status,
     queue: VecDeque<AgentId>,
@@ -938,5 +1032,73 @@ mod tests {
             }
         }
         out
+    }
+
+    fn assert_same_thread(left: &Thread, right: &Thread) {
+        assert_eq!(left.status(), right.status());
+        assert_eq!(left.holder(), right.holder());
+        assert_eq!(left.ends(), right.ends());
+        assert_eq!(left.offers_made(), right.offers_made());
+        assert_eq!(left.hops(), right.hops());
+        assert_eq!(left, right);
+    }
+
+    #[test]
+    fn a_thread_round_trips_through_json_and_keeps_the_same_moves() {
+        let start = t0();
+        let [a, b, c] = agents3();
+        let (mut original, _) = open_line(&[a.clone(), b.clone()], start);
+        original.apply(&a, Move::Accept(0), start).unwrap();
+        original
+            .apply(&a, Move::Nominate(c.clone()), start)
+            .unwrap();
+        original
+            .apply(&c, Move::Accept(offer_no(&original)), start)
+            .unwrap();
+        original
+            .apply(&c, Move::Renew, start + Duration::seconds(1))
+            .unwrap();
+
+        let json = serde_json::to_string(&original).unwrap();
+        let mut restored: Thread = serde_json::from_str(&json).unwrap();
+        assert_same_thread(&original, &restored);
+
+        let later = start + Duration::seconds(2);
+        let nominate = original.apply(&c, Move::Nominate(b.clone()), later);
+        assert_eq!(
+            nominate,
+            restored.apply(&c, Move::Nominate(b.clone()), later)
+        );
+        assert_same_thread(&original, &restored);
+
+        let offer = offer_no(&original);
+        let accept = original.apply(&b, Move::Accept(offer), later);
+        assert_eq!(accept, restored.apply(&b, Move::Accept(offer), later));
+        assert_same_thread(&original, &restored);
+
+        let refused = original.apply(&a, Move::Finish, later);
+        assert_eq!(refused, restored.apply(&a, Move::Finish, later));
+        assert_same_thread(&original, &restored);
+
+        let release = original.apply(&b, Move::Release, later);
+        assert_eq!(release, restored.apply(&b, Move::Release, later));
+        assert_same_thread(&original, &restored);
+        assert_eq!(original.status(), &Status::Escalated);
+    }
+
+    #[test]
+    fn timing_json_below_the_floors_fails_to_deserialize() {
+        let short_offer = serde_json::json!({ "offer_secs": 59, "lease_secs": 300 });
+        assert!(serde_json::from_value::<Timing>(short_offer).is_err());
+        let short_lease = serde_json::json!({ "offer_secs": 90, "lease_secs": 80 });
+        assert!(serde_json::from_value::<Timing>(short_lease).is_err());
+
+        let ok = Timing::new(Duration::seconds(90), Duration::seconds(90)).unwrap();
+        let json = serde_json::to_value(ok).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "offer_secs": 90, "lease_secs": 90 })
+        );
+        assert_eq!(serde_json::from_value::<Timing>(json).unwrap(), ok);
     }
 }
