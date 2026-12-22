@@ -1,5 +1,43 @@
 [
   {
+    "description": "Accept the offer standing for you in a room whose turn_mode is offers. Name the offer number. On success you own the thread until the lease ends.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offer": {
+          "description": "The offer number standing for you.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "room": {
+          "description": "The room's ID (`room_...`) or name (`#eng`), one you are in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "offer"
+      ],
+      "type": "object"
+    },
+    "name": "accept"
+  },
+  {
     "description": "Wait on a blocking request you made. Returns at once if it is already done, declined or cancelled, otherwise when its status changes or after timeout_secs (default 25, max 50) with timed_out true and the request as it stands; then call it again if you still have nothing else to do.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -100,6 +138,75 @@
       "type": "object"
     },
     "name": "context"
+  },
+  {
+    "description": "Decline the offer standing for you in a room whose turn_mode is offers. Name the offer number. The thread passes to the next agent in line.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offer": {
+          "description": "The offer number standing for you.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "room": {
+          "description": "The room's ID (`room_...`) or name (`#eng`), one you are in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "offer"
+      ],
+      "type": "object"
+    },
+    "name": "decline"
+  },
+  {
+    "description": "Mark the work done on the thread you own in a room whose turn_mode is offers. Nobody holds the thread after that.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "room": {
+          "description": "The room's ID (`room_...`) or name (`#eng`), one you are in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ],
+      "type": "object"
+    },
+    "name": "finish"
   },
   {
     "description": "Forget one of your own notes, by its id, once it is stale or wrong.",
@@ -377,6 +484,37 @@
       "type": "object"
     },
     "name": "nominate"
+  },
+  {
+    "description": "Give up the thread you own in a room whose turn_mode is offers. The thread passes to the next agent in line.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "room": {
+          "description": "The room's ID (`room_...`) or name (`#eng`), one you are in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ],
+      "type": "object"
+    },
+    "name": "pass"
   },
   {
     "description": "Pin an important link to a table, with a short title. The same link pinned in several tables is one shared artifact.",
