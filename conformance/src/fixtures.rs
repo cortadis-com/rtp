@@ -425,6 +425,12 @@ fn samples() -> Vec<(String, Shape, Value)> {
         "dkim": "pass", "dmarc": "pass", "dmarc_policy": "none", "spam": "no", "virus": "no", "unverified": false,
         "quarantined": false, "direction": "in", "status": "received" } }),
     );
+    // v2 (section 6B): the thread in an offers room is offered to this agent.
+    add(
+        "socket/server/offer.json",
+        Shape::ServerFrame,
+        json!({ "op": "offer", "room": ROOM, "thread": MSG, "offer": 0, "ends": "2026-12-01T09:01:00Z" }),
+    );
     add(
         "socket/server/error.json",
         Shape::ServerFrame,
