@@ -1,0 +1,14 @@
+{
+  "body": {
+    "block": "checklist",
+    "items": [
+      {
+        "id": "milk",
+        "label": "Milk"
+      }
+    ],
+    "title": "Groceries"
+  },
+  "type": "block",
+  "v": 1
+}

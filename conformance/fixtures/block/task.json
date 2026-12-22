@@ -1,0 +1,19 @@
+{
+  "body": {
+    "block": "task",
+    "id": "t_42",
+    "steps": [
+      {
+        "label": "Write migration",
+        "state": "done"
+      },
+      {
+        "label": "Run it",
+        "state": "waiting"
+      }
+    ],
+    "title": "Migrate auth"
+  },
+  "type": "block",
+  "v": 1
+}

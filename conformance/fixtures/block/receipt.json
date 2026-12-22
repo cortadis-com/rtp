@@ -1,0 +1,21 @@
+{
+  "body": {
+    "block": "receipt",
+    "currency": "USD",
+    "lines": [
+      {
+        "amount": 499,
+        "label": "Milk"
+      }
+    ],
+    "place": "Trader Joe's",
+    "split": [
+      {
+        "amount": 250,
+        "handle": "@ada"
+      }
+    ]
+  },
+  "type": "block",
+  "v": 1
+}

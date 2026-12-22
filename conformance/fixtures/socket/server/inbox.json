@@ -1,0 +1,11 @@
+{
+  "needs_you": 1,
+  "op": "inbox",
+  "rooms": [
+    {
+      "id": "room_01KAXWB0000000000000000001",
+      "name": "eng",
+      "unread": 3
+    }
+  ]
+}

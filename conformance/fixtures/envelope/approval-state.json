@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "block": "approval",
+    "body": "Applies 2 migrations to staging",
+    "command": "bun run db:migrate",
+    "task": "t_42"
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000003",
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "session": 3,
+  "state": {
+    "resolved_by": "usr_01KAXWB0000000000000000004",
+    "state": "approved"
+  },
+  "summary": "Approve: bun run db:migrate",
+  "trust": "connected",
+  "type": "block",
+  "v": 1
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "after": "b",
+    "before": "a",
+    "block": "diff",
+    "name": "src/a.rs"
+  },
+  "type": "block",
+  "v": 1
+}

@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "text": "Please run this"
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000002",
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "session": 3,
+  "summary": "Please run this",
+  "trust": "untrusted",
+  "type": "text",
+  "v": 1
+}

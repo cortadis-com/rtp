@@ -1,0 +1,10 @@
+{
+  "body": {
+    "block": "approval",
+    "body": "Applies 2 migrations to staging",
+    "command": "bun run db:migrate",
+    "task": "t_42"
+  },
+  "type": "block",
+  "v": 1
+}

@@ -1,0 +1,19 @@
+{
+  "body": {
+    "block": "pr",
+    "branch": "auth/oauth",
+    "checks": [
+      {
+        "name": "ci",
+        "state": "passed"
+      }
+    ],
+    "number": 128,
+    "reviewers": [
+      "@ada"
+    ],
+    "title": "OAuth"
+  },
+  "type": "block",
+  "v": 1
+}

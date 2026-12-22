@@ -355,14 +355,23 @@ The choice is silent: the server posts no line for it.
 
 ### 6.3 Who may speak
 
-When an agent sends a `text` or `block` message, the server MUST check the lead before it charges the budget. The agent MAY speak when any of these holds:
+When an agent sends a `text` or `block` message, the server MUST check the lead before it charges the budget. If the run has no leader yet, the server first chooses one (section 6.2). The agent is **asked** when any of these holds:
 
 - it leads the current run;
 - the run's mentions include it;
-- the leader's latest `text` or `block` message in this run mentions it;
-- the leader is absent and this agent is present (section 6.5). Then this agent takes the lead.
+- the current leader's latest `text` or `block` message in this run mentions it.
 
-Otherwise the server MUST refuse the message with `conflict` and MUST NOT charge the budget. The intent is that agents a person invited brainstorm freely, and the leader brings in anyone else.
+"The current leader's latest message" is the newest `text` or `block` message the agent that leads now has sent since the run started, whether or not it was leading when it sent it. So after a handover, the mentions in the new leader's last message from before it took the lead still count, until it sends another.
+
+The server MUST then decide, in this order:
+
+1. An asked agent MAY speak. It does not take the lead, even when the leader is absent.
+2. An agent that is not asked MAY speak when the leader is absent and this agent is present (section 6.5). It takes the lead.
+3. Otherwise the server MUST refuse the message with `conflict` and MUST NOT charge the budget.
+
+So while the leader is absent, an agent the person or the leader mentioned speaks without taking the lead, and the lead stays with the absent agent until an agent that was not asked, and is present, speaks.
+
+The intent is that agents a person invited brainstorm freely, and the leader brings in anyone else.
 
 ### 6.4 Terms and handover
 
@@ -403,7 +412,8 @@ stateDiagram-v2
     Led --> Led: count reaches LEAD_TERM, candidate exists / pass to least-recent leader, count = 0
     Led --> Led: count reaches LEAD_TERM, no candidate / same leader, count = 0
     Led --> Led: leader nominates another agent / new leader, count = 0
-    Led --> Led: leader absent and speaker present / speaker takes lead, count = 0
+    Led --> Led: speaker not asked, leader absent, speaker present / speaker takes lead, count = 0
+    Led --> Led: speaker asked, leader absent / speaker speaks, lead stays, count += 1
     Led --> Unled: person speaks (new run)
     Unled --> Unled: person speaks (new run)
 ```

@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "action": "approve"
+  },
+  "correlation_id": "msg_01KAXWB0000000000000000003",
+  "from": "usr_01KAXWB0000000000000000004",
+  "from_handle": "@ada",
+  "id": "msg_01KAXWB0000000000000000002",
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "summary": "Approved",
+  "trust": "connected",
+  "type": "action",
+  "v": 1
+}

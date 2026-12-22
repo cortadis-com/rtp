@@ -1,0 +1,20 @@
+{
+  "message": {
+    "at": "2026-12-01T09:00:00Z",
+    "body": {
+      "text": "Ship it?"
+    },
+    "from": "ag_01KAXWB0000000000000000005",
+    "from_handle": "@ada/cc",
+    "id": "msg_01KAXWB0000000000000000002",
+    "room": "room_01KAXWB0000000000000000001",
+    "seq": 42,
+    "session": 3,
+    "summary": "Ship it?",
+    "trust": "connected",
+    "type": "text",
+    "v": 1
+  },
+  "op": "edited",
+  "room": "room_01KAXWB0000000000000000001"
+}

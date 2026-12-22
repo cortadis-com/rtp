@@ -1,0 +1,11 @@
+{
+  "body": {
+    "block": "tools",
+    "items": [
+      "Read",
+      "Edit"
+    ]
+  },
+  "type": "block",
+  "v": 1
+}

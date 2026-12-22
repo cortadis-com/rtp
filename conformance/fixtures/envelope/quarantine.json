@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "text": "[withheld: a stranger's words]"
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000002",
+  "quarantine": {
+    "extract": {
+      "entities": [
+        "@ada"
+      ],
+      "intent": "question",
+      "summary": "Asks when the launch is."
+    },
+    "status": "extracted"
+  },
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "summary": "[withheld: a stranger's words]",
+  "trust": "connected",
+  "type": "text",
+  "v": 1
+}

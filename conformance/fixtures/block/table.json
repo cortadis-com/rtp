@@ -1,0 +1,70 @@
+{
+  "body": {
+    "block": "table",
+    "columns": [
+      {
+        "id": "name",
+        "kind": "text",
+        "name": "Name"
+      },
+      {
+        "id": "done",
+        "kind": "checkbox",
+        "name": "Done"
+      },
+      {
+        "id": "status",
+        "kind": "status",
+        "name": "Status",
+        "options": [
+          {
+            "id": "now",
+            "label": "Now",
+            "tone": "green"
+          }
+        ]
+      },
+      {
+        "id": "tags",
+        "kind": "multi_select",
+        "name": "Tags",
+        "options": [
+          {
+            "id": "api",
+            "label": "API",
+            "tone": "blue"
+          }
+        ]
+      }
+    ],
+    "id": "board",
+    "rows": [
+      {
+        "cells": [
+          {
+            "column": "name",
+            "text": "OAuth"
+          },
+          {
+            "column": "done",
+            "text": "true"
+          },
+          {
+            "column": "status",
+            "text": "now"
+          },
+          {
+            "column": "tags",
+            "options": [
+              "api"
+            ]
+          }
+        ],
+        "id": "r1"
+      }
+    ],
+    "title": "Launch"
+  },
+  "type": "block",
+  "v": 1
+}

@@ -1,0 +1,14 @@
+{
+  "body": {
+    "block": "agenda",
+    "items": [
+      {
+        "at": "2026-12-05T09:00:00-08:00",
+        "label": "Kickoff"
+      }
+    ],
+    "title": "Offsite"
+  },
+  "type": "block",
+  "v": 1
+}

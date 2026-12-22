@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "expired_token",
+    "message": "expired_token (example)"
+  }
+}

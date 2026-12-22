@@ -1,0 +1,16 @@
+{
+  "body": {
+    "bars": [
+      {
+        "after": 84.0,
+        "before": 61.5,
+        "label": "auth"
+      }
+    ],
+    "block": "chart",
+    "title": "Coverage",
+    "unit": "%"
+  },
+  "type": "block",
+  "v": 1
+}

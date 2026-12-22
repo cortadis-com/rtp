@@ -1,0 +1,10 @@
+{
+  "body": {
+    "block": "terminal",
+    "command": "cargo test",
+    "ok": true,
+    "output": "ok"
+  },
+  "type": "block",
+  "v": 1
+}

@@ -1,0 +1,25 @@
+[package]
+name = "rtp-conformance"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "RTP conformance suite: golden fixtures and a harness that checks a live server against the spec's MUSTs."
+repository = "https://github.com/cortadis-com/rtp"
+publish = false
+
+[lib]
+name = "rtp_conformance"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rtp-conformance"
+path = "src/main.rs"
+
+[dependencies]
+rtp = { package = "round-table-protocol", path = ".." }
+jsonschema = { version = "0.30", default-features = false }
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.140"
+tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+ureq = "2.12"

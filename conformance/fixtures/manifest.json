@@ -1,0 +1,421 @@
+{
+  "count": 83,
+  "description": "RTP golden fixtures. Each file is one JSON value that MUST validate against `schema` and that a conforming implementation reads and writes back unchanged.",
+  "fixtures": [
+    {
+      "path": "message/text.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "message/event.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "message/block.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "message/action.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/tools.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/task.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/approval.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/terminal.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/files.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/diff.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/pr.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/images.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/chart.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/meeting.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/poll.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/checklist.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/slots.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/receipt.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/flight.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/agenda.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/html.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/mermaid.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/doc.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/svg.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/code.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/table.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/vega.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/file.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/approve.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/deny.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/vote.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/pick_slot.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/check.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "action/uncheck.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "envelope/text.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/event.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/block.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/action.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/approval-state.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/poll-state.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/streaming.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/untrusted.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "envelope/quarantine.json",
+      "schema": "schemas/socket.schema.json#/$defs/Envelope",
+      "type": "rtp::Envelope"
+    },
+    {
+      "path": "socket/client/subscribe.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/unsubscribe.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/send.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/update.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/typing.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/ack.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/client/ping.json",
+      "schema": "schemas/socket.schema.json#/$defs/ClientFrame",
+      "type": "rtp::frames::ClientFrame (read) and rtp_conformance::wire::ClientFrame"
+    },
+    {
+      "path": "socket/server/event.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/edited.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/state.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/subscribed.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/unsubscribed.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/typing.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/inbox.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/sent.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/updated.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/request.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/letter.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/pong.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-unauthenticated.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-forbidden.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-not_found.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-invalid.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-conflict.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-rate_limited.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-unavailable.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/error-internal.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "error/unauthenticated.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/forbidden.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/not_found.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/invalid.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/conflict.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/deadlock.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/authorization_pending.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/expired_token.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/rate_limited.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/unavailable.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/held.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/internal.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    }
+  ]
+}
