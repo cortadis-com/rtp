@@ -1,0 +1,13 @@
+{
+  "body": {
+    "block": "images",
+    "images": [
+      {
+        "alt": "Sign-in, light",
+        "src": "https://cdn.example/a.png"
+      }
+    ]
+  },
+  "type": "block",
+  "v": 1
+}

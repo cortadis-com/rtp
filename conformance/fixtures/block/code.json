@@ -1,0 +1,12 @@
+{
+  "body": {
+    "block": "code",
+    "id": "main",
+    "language": "rust",
+    "path": "src/main.rs",
+    "source": "fn main() {}",
+    "title": "main"
+  },
+  "type": "block",
+  "v": 1
+}

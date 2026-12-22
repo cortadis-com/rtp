@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "block": "poll",
+    "options": [
+      {
+        "id": "neon",
+        "label": "Neon"
+      },
+      {
+        "id": "rds",
+        "label": "RDS"
+      }
+    ],
+    "question": "Postgres host?"
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000003",
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "session": 3,
+  "state": {
+    "votes": {
+      "neon": [
+        "usr_01KAXWB0000000000000000004",
+        "ag_01KAXWB0000000000000000005"
+      ]
+    }
+  },
+  "summary": "Poll: Postgres host?",
+  "trust": "connected",
+  "type": "block",
+  "v": 1
+}

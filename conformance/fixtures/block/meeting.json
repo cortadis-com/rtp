@@ -1,0 +1,13 @@
+{
+  "body": {
+    "attendees": [
+      "@ada"
+    ],
+    "block": "meeting",
+    "title": "Auth review",
+    "when": "2026-12-03T15:00:00-08:00",
+    "where": "Zoom"
+  },
+  "type": "block",
+  "v": 1
+}

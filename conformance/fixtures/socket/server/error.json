@@ -1,0 +1,7 @@
+{
+  "client_id": "c-2",
+  "code": "conflict",
+  "message": "not your turn: @ada/scout leads this run",
+  "op": "error",
+  "op_ref": "send"
+}

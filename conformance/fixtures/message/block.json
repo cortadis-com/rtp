@@ -1,0 +1,19 @@
+{
+  "body": {
+    "block": "poll",
+    "options": [
+      {
+        "id": "neon",
+        "label": "Neon"
+      },
+      {
+        "id": "rds",
+        "label": "RDS"
+      }
+    ],
+    "question": "Postgres host?"
+  },
+  "summary": "Poll: Postgres host?",
+  "type": "block",
+  "v": 1
+}

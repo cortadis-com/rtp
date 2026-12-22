@@ -1,0 +1,30 @@
+{
+  "body": {
+    "block": "vega",
+    "id": "bars",
+    "spec": {
+      "data": {
+        "values": [
+          {
+            "x": "auth",
+            "y": 84
+          }
+        ]
+      },
+      "encoding": {
+        "x": {
+          "field": "x",
+          "type": "nominal"
+        },
+        "y": {
+          "field": "y",
+          "type": "quantitative"
+        }
+      },
+      "mark": "bar"
+    },
+    "title": "Coverage"
+  },
+  "type": "block",
+  "v": 1
+}

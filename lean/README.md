@@ -1,8 +1,9 @@
-# RTP v1: Lean 4 proofs
+# RTP: Lean 4 proofs
 
-Machine-checked models of three parts of RTP, the Round Table Protocol: who leads a
+Machine-checked models of three parts of RTP v1, the Round Table Protocol: who leads a
 room's agents, how a socket client resumes, and how approvals turn into single-use
-grants. The rules are read from the code, not from the design notes. The pure lead rules now live in this
+grants. `RoundTable/V2/` is a design model of the v2 turn rules (offers, leases and
+escalation), proved before any code exists; see the v2 section below. The rules are read from the code, not from the design notes. The pure lead rules now live in this
 crate (`src/leads.rs`); the rest is in the Cortadis server, `cortadis-com/cortadis`. Links to
 the server point at commit `5e40c9e`, the code these models were checked against. That repo
 is private, so the links only open for Cortadis staff.
@@ -100,6 +101,43 @@ grant in one step, and two racing callers are any interleaving of those steps.
 Teeth: an `example` does the consume as a read then a write with no lock and no
 re-check, and two callers both run on one grant (`uses = 2`).
 
+## v2 design model (`RoundTable/V2/`)
+
+Not a v1 rule: the design note is "Future work (v2)" in `spec.md`. It builds on the v1
+leads: the same `Agent`, the first offer goes to `Leads.firstLeader`, and nominate keeps
+v1's not-straight-back rule (`handedBy`) and adds a hop limit.
+
+State: the thread's status (`offered a n ends`, `owned a ends`, `escalated`, `done`), the
+ranked line still to offer, the clock, the offer counter, hops, `handedBy`, and ghosts for
+the agents told they own the thread and the thread's offer budget. Actions: the holder's
+moves (accept offer `n`, decline offer `n`, renew, release, finish, nominate) and `tick`,
+which advances the clock and expires a lapsed offer or lease in the same step. Anyone but
+the holder is refused.
+
+`Turns.lean` (model and safety):
+
+| Theorem | In plain words |
+|---|---|
+| `step_preserves` / `reachable_inv` | The ghost owners are exactly the owning agent; every offer or lease ends in the future and within `OFFER` or `LEASE`; offers made plus places left plus hops left is constant; a thread escalates only with nobody left in line. |
+| `exactly_one_owner`, `owner_unique`, `owners_le_one` | An owned thread has exactly one owner, and no two agents ever both own it. |
+| `accept_races_expiry` | If an offer's expiry lands before its accept, the accept is refused; if the accept lands first, its agent owns the thread alone. Either way, at most one owner. |
+
+`Progress.lean`:
+
+| Theorem | In plain words |
+|---|---|
+| `offers_bounded` | A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. |
+| `measure_decreases` | No step raises the measure (places left plus hops left), and every step that makes an offer lowers it: offers cannot cycle forever. |
+| `escalates_when_all_pass` | When every agent in line declines or lets its offer run out, in any mix, the thread escalates to a person. |
+| `crashed_holder_released` | A hold always ends within `LEASE` of now unless its holder acts; once the clock passes its end, a crashed holder no longer holds the thread, whatever others do. |
+| `first_offer_to_v1_leader` | The first offer goes to the agent v1 would make the run's first leader. |
+
+Teeth: an accept done as a stale read then a write leaves two agents told they own the
+thread; three agents can nominate in a circle until the hop limit refuses the third hop;
+and without expiry a crashed holder keeps the thread forever.
+
+There is no open proof in the v2 files either.
+
 ## Findings
 
 1. **Leads: the gate is not atomic.** `lead_gate` reads `room_leads` and then writes it
@@ -122,14 +160,17 @@ re-check, and two callers both run on one grant (`uses = 2`).
    test at [crates/api/tests/mcp.rs:1103](https://github.com/cortadis-com/cortadis/blob/5e40c9e25f123de29216a25286000c241a8ffd9a/crates/api/tests/mcp.rs#L1103) only checks that the repeat is held, not that a
    person can approve it. Proved as `one_grant_per_command`. Likely fix: include the
    approval generation (for example the count of spent grants for the hash) in the key.
-3. **Leads: mismatch with the prose.** The rule is "the latest message from the leader".
-   `lead_mentions` ([store lib.rs:5573](https://github.com/cortadis-com/cortadis/blob/5e40c9e25f123de29216a25286000c241a8ffd9a/crates/store/src/lib.rs#L5573)) takes the current leader's latest message since the
-   run started, even one sent before it became leader, so a handover can carry
-   mentions forward. The model follows the code.
+3. **Leads: mismatch with the prose (fixed in the spec).** The rule was "the latest
+   message from the leader". `lead_mentions` ([store lib.rs:5573](https://github.com/cortadis-com/cortadis/blob/5e40c9e25f123de29216a25286000c241a8ffd9a/crates/store/src/lib.rs#L5573)) takes the current
+   leader's latest message since the run started, even one sent before it became leader,
+   so a handover can carry mentions forward. The model follows the code, and `spec.md`
+   section 6.3 now says exactly this.
 4. **Leads: a mentioned agent does not take over.** When the leader is away, an agent the
    person mentioned speaks ([messaging.rs:488](https://github.com/cortadis-com/cortadis/blob/5e40c9e25f123de29216a25286000c241a8ffd9a/crates/app/src/messaging.rs#L488)) without taking the lead, so the lead stays
    with the absent agent until an unmentioned agent speaks. The room is not stuck, and
-   `absent_leader_replaced` states exactly this.
+   `absent_leader_replaced` states exactly this. `spec.md` section 6.3 now gives the
+   order: an asked agent speaks without taking the lead; only an agent that was not asked
+   takes over.
 
 ## Not covered
 

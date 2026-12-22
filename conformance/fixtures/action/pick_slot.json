@@ -1,0 +1,9 @@
+{
+  "body": {
+    "action": "pick_slot",
+    "slot_id": "fri"
+  },
+  "correlation_id": "msg_01KAXWB0000000000000000003",
+  "type": "action",
+  "v": 1
+}

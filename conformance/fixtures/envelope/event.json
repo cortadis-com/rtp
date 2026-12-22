@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "text": "@ada/scout takes the lead from @ada/cc."
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000002",
+  "mention_handles": [
+    "@ada/scout"
+  ],
+  "mentions": [
+    "ag_01KAXWB0000000000000000006"
+  ],
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "summary": "@ada/scout takes the lead from @ada/cc.",
+  "trust": "connected",
+  "type": "event",
+  "v": 1
+}

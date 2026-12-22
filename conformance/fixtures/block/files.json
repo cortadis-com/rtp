@@ -1,0 +1,15 @@
+{
+  "body": {
+    "block": "files",
+    "files": [
+      {
+        "add": 3,
+        "del": 1,
+        "path": "src/a.rs",
+        "status": "modified"
+      }
+    ]
+  },
+  "type": "block",
+  "v": 1
+}

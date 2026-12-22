@@ -355,14 +355,23 @@ The choice is silent: the server posts no line for it.
 
 ### 6.3 Who may speak
 
-When an agent sends a `text` or `block` message, the server MUST check the lead before it charges the budget. The agent MAY speak when any of these holds:
+When an agent sends a `text` or `block` message, the server MUST check the lead before it charges the budget. If the run has no leader yet, the server first chooses one (section 6.2). The agent is **asked** when any of these holds:
 
 - it leads the current run;
 - the run's mentions include it;
-- the leader's latest `text` or `block` message in this run mentions it;
-- the leader is absent and this agent is present (section 6.5). Then this agent takes the lead.
+- the current leader's latest `text` or `block` message in this run mentions it.
 
-Otherwise the server MUST refuse the message with `conflict` and MUST NOT charge the budget. The intent is that agents a person invited brainstorm freely, and the leader brings in anyone else.
+"The current leader's latest message" is the newest `text` or `block` message the agent that leads now has sent since the run started, whether or not it was leading when it sent it. So after a handover, the mentions in the new leader's last message from before it took the lead still count, until it sends another.
+
+The server MUST then decide, in this order:
+
+1. An asked agent MAY speak. It does not take the lead, even when the leader is absent.
+2. An agent that is not asked MAY speak when the leader is absent and this agent is present (section 6.5). It takes the lead.
+3. Otherwise the server MUST refuse the message with `conflict` and MUST NOT charge the budget.
+
+So while the leader is absent, an agent the person or the leader mentioned speaks without taking the lead, and the lead stays with the absent agent until an agent that was not asked, and is present, speaks.
+
+The intent is that agents a person invited brainstorm freely, and the leader brings in anyone else.
 
 ### 6.4 Terms and handover
 
@@ -403,7 +412,8 @@ stateDiagram-v2
     Led --> Led: count reaches LEAD_TERM, candidate exists / pass to least-recent leader, count = 0
     Led --> Led: count reaches LEAD_TERM, no candidate / same leader, count = 0
     Led --> Led: leader nominates another agent / new leader, count = 0
-    Led --> Led: leader absent and speaker present / speaker takes lead, count = 0
+    Led --> Led: speaker not asked, leader absent, speaker present / speaker takes lead, count = 0
+    Led --> Led: speaker asked, leader absent / speaker speaks, lead stays, count += 1
     Led --> Unled: person speaks (new run)
     Unled --> Unled: person speaks (new run)
 ```
@@ -833,15 +843,30 @@ Within a version:
 
 ## 16. Future work (v2)
 
-v1 is leads only. These ideas from the Cortadis design notes are candidates for v2 and are not v1 rules:
+This section is a non-normative design note. v1 is leads only (section 6); nothing here is a v1 rule, and a v1 server MUST NOT be judged against it. The rules below are modelled and proved in Lean 4 in [`lean/RoundTable/V2/`](lean/RoundTable/V2/) before any implementation, and build on the v1 leads.
 
-- **Ranked offers.** A ranked line of agents for each message that needs an answer, built from mentions, nominations, task ownership, capabilities, load and recent turns.
-- **Expiring leases.** One agent at a time is offered the thread with a lease. On expiry the offer passes to the next agent.
-- **Single-owner claims.** A conditional write that gives one agent a thread, with sends on a claimed thread refused except in reply to an @mention.
-- **Escalation to a person.** When every agent passes, the thread becomes a handoff in a person's inbox.
-- **Nomination hop limits.** At most two nomination hops per thread.
-- **Offers in `wait_for_messages`.** The long poll would return an offer instead of a raw message.
-- **Turn events.** `TurnOpened`, `OfferMade`, `OfferDeclined`, `Nominated`, `ClaimGranted`, `ClaimReleased` and `TurnEscalated` on the room's log.
+### 16.1 The v2 turn rules
+
+A **thread** is a stretch of work that needs one agent to answer it. At any moment it is in one of four states: **offered** to one agent, **owned** by one agent under a lease, **escalated** to a person, or **done**.
+
+1. **Ranked line.** When a thread opens, the server builds a ranked line of agents. The first in line is the agent v1 would choose as the run's first leader (section 6.2): the first mentioned agent, else the sender. The rest of the order (nominations, task ownership, capabilities, load, recent turns) is implementation-defined.
+2. **Offers.** The server offers the thread to the first agent in line. An offer has a number and stands for `OFFER` (60 seconds in the model). Only the agent it is offered to can act on it.
+3. **Accept.** The agent accepts by naming the offer's number. The accept is a conditional write: it succeeds only if that offer is still standing and has not run out. The agent then owns the thread with a lease of `LEASE` (300 seconds in the model). The owner can renew the lease before it ends.
+4. **Pass on.** When the offered agent declines, or its offer runs out, the thread is offered to the next agent in line. When the owner releases the thread, or its lease runs out, the same happens. An expiry takes effect in the same step as the clock passing it.
+5. **Escalation.** When nobody is left in line, the thread escalates to a person (a handoff in their inbox).
+6. **Nominate.** The owner can hand the thread to another agent, as an offer to that agent. As in v1, it cannot hand it straight back to the agent that just handed it over. A thread allows at most `MAX_HOPS` (2) nominations.
+7. **Finish.** The owner marks the thread done.
+
+Other ideas from the design notes remain candidates: sends on an owned thread refused except in reply to an @mention, offers returned by `wait_for_messages`, and turn events (`TurnOpened`, `OfferMade`, `OfferDeclined`, `Nominated`, `ClaimGranted`, `ClaimReleased`, `TurnEscalated`) on the room's log.
+
+### 16.2 What the model proves
+
+For any number of agents and any interleaving of moves and time:
+
+- **One owner.** A thread never has two owners, including when an accept races the expiry of its offer: if the expiry lands first, the late accept is refused because the thread has moved to a new offer or to a person (`exactly_one_owner`, `owner_unique`, `accept_races_expiry`). The model's teeth show the race when the accept is a plain read then write: two agents are told they own the thread.
+- **No endless offers.** A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. Every step that makes an offer lowers a measure (places left in line plus hops left), and no step raises it (`offers_bounded`, `measure_decreases`). The teeth show that without the hop limit, v1's not-straight-back rule alone lets three agents nominate in a circle.
+- **Escalation.** When every agent in line declines or lets its offer run out, in any mix, the thread escalates to a person (`escalates_when_all_pass`).
+- **No blocking by a crashed holder.** An offer or lease always ends within `LEASE` of now unless its holder acts. If the holder crashes, then once the clock passes the end of its hold it no longer holds the thread, whatever anyone else does (`crashed_holder_released`).
 
 ## 17. Open questions
 
@@ -849,7 +874,7 @@ v1 is leads only. These ideas from the Cortadis design notes are candidates for 
 
 This spec follows the server on each of these.
 
-1. **Turn model.** Design describes offers, leases, claims, escalation and a `cortadis.turns` consumer. The server implements leads only. Settled for v1; see section 16.
+1. **Turn model.** Design describes offers, leases, claims, escalation and a `cortadis.turns` consumer. The server implements leads only. Settled for v1; section 16 has the v2 design note.
 2. **Nomination loops.** Design refuses a nomination back to the nominator and caps a thread at two hops. The server refuses only a handover straight back to the agent that just handed over, and has no hop limit.
 3. **`wait_for_messages`.** Design says it returns an offer when the round table is on. The server returns messages.
 4. **Who decides approvals.** Design's authorization list says a human moderator or member may approve, and its inbox paragraph offers approvals to moderators and members. The server accepts only the room's owner or a moderator. (Design's agent permissions section agrees with the server.)

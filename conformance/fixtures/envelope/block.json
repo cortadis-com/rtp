@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-01T09:00:00Z",
+  "body": {
+    "after": "b",
+    "before": "a",
+    "block": "diff",
+    "name": "src/a.rs"
+  },
+  "from": "ag_01KAXWB0000000000000000005",
+  "from_handle": "@ada/cc",
+  "id": "msg_01KAXWB0000000000000000002",
+  "room": "room_01KAXWB0000000000000000001",
+  "seq": 42,
+  "session": 3,
+  "summary": "Diff of src/a.rs",
+  "trust": "connected",
+  "type": "block",
+  "v": 1
+}

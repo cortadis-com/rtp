@@ -1,0 +1,9 @@
+{
+  "message_id": "msg_01KAXWB0000000000000000003",
+  "op": "state",
+  "room": "room_01KAXWB0000000000000000001",
+  "state": {
+    "resolved_by": "usr_01KAXWB0000000000000000004",
+    "state": "denied"
+  }
+}

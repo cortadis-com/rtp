@@ -1,0 +1,10 @@
+{
+  "body": {
+    "text": "Ship it? @ada/cc"
+  },
+  "client_id": "c-1",
+  "correlation_id": "msg_01KAXWB0000000000000000003",
+  "thread_id": "auth",
+  "type": "text",
+  "v": 1
+}

@@ -1,0 +1,26 @@
+{
+  "agent": "ag_01KAXWB0000000000000000005",
+  "letter": {
+    "body": "Hi there",
+    "direction": "in",
+    "dkim": "pass",
+    "dmarc": "pass",
+    "dmarc_policy": "none",
+    "id": "let_1",
+    "in_reply_to": "",
+    "message_id": "<1@example.com>",
+    "quarantined": false,
+    "received_at": "2026-12-01T09:00:00Z",
+    "recipient": "cc@ada.example",
+    "references": "",
+    "sender": "bob@example.com",
+    "spam": "no",
+    "spf": "pass",
+    "status": "received",
+    "subject": "Hello",
+    "unverified": false,
+    "virus": "no"
+  },
+  "op": "letter",
+  "trust": "untrusted"
+}

@@ -1,0 +1,8 @@
+{
+  "body": {
+    "action": "approve"
+  },
+  "correlation_id": "msg_01KAXWB0000000000000000003",
+  "type": "action",
+  "v": 1
+}

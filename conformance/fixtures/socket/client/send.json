@@ -1,0 +1,11 @@
+{
+  "body": {
+    "text": "Looking"
+  },
+  "client_id": "c-2",
+  "op": "send",
+  "room": "room_01KAXWB0000000000000000001",
+  "streaming": true,
+  "type": "text",
+  "v": 1
+}

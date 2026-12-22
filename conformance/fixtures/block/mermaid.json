@@ -1,0 +1,10 @@
+{
+  "body": {
+    "block": "mermaid",
+    "id": "flow",
+    "source": "graph TD; A-->B",
+    "title": "Auth"
+  },
+  "type": "block",
+  "v": 1
+}
