@@ -111,6 +111,14 @@ pub enum ServerFrame {
         trust: Trust,
         letter: Value,
     },
+    /// v2 (section 6B): the thread in `room` was offered to this agent as offer `offer`,
+    /// until `ends` (RFC 3339).
+    Offer {
+        room: RoomId,
+        thread: MessageId,
+        offer: u32,
+        ends: String,
+    },
     Error {
         code: Code,
         message: String,

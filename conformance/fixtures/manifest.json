@@ -1,5 +1,5 @@
 {
-  "count": 83,
+  "count": 84,
   "description": "RTP golden fixtures. Each file is one JSON value that MUST validate against `schema` and that a conforming implementation reads and writes back unchanged.",
   "fixtures": [
     {
@@ -304,6 +304,11 @@
     },
     {
       "path": "socket/server/letter.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
+      "path": "socket/server/offer.json",
       "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
       "type": "rtp_conformance::wire::ServerFrame"
     },
