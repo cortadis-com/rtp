@@ -20,12 +20,10 @@ pub fn run_all(ctx: &mut Ctx) {
 
 /// Are `seqs` strictly increasing by one, starting at `first`?
 fn consecutive(seqs: &[i64], first: i64) -> Result<(), String> {
-    let mut want = first;
-    for &s in seqs {
+    for (want, &s) in (first..).zip(seqs.iter()) {
         if s != want {
             return Err(format!("expected seq {want}, got {s} (seqs: {seqs:?})"));
         }
-        want += 1;
     }
     Ok(())
 }

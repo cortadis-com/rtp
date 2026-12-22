@@ -161,17 +161,15 @@ theorem escalates_when_all_pass :
       have hr : rest = [] := by
         rw [htq] at hq
         rw [hq] at hl
-        simp at hl
-        exact List.eq_nil_of_length_eq_zero hl
+        simpa using hl
       rw [hr]
       simp [advance, hq]
     | cons x q =>
       apply ih
       · exact ⟨x, t.offers, t.now + OFFER, by simp [advance, hq]⟩
-      · rw [htq] at hq
-        rw [hq] at hl
-        simp [advance, hq] at hl ⊢
-        rw [← htq, hq] at *
+      · have haq : (advance t).queue = q := by simp [advance, hq]
+        rw [haq]
+        rw [← htq, hq] at hl
         simp at hl
         omega
 
