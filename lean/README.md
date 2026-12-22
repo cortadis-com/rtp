@@ -107,20 +107,35 @@ Not a v1 rule: the design note is "Future work (v2)" in `spec.md`. It builds on 
 leads: the same `Agent`, the first offer goes to `Leads.firstLeader`, and nominate keeps
 v1's not-straight-back rule (`handedBy`) and adds a hop limit.
 
+A server picks the offer and lease lengths. The spec only fixes floors: `60 <= offer` and
+`offer <= lease`. The model takes those lengths as a `Timing` value, and every theorem
+holds for any such timing. `Timing.default` is the 60 and 300 second pair from the design
+note.
+
 State: the thread's status (`offered a n ends`, `owned a ends`, `escalated`, `done`), the
 ranked line still to offer, the clock, the offer counter, hops, `handedBy`, and ghosts for
 the agents told they own the thread and the thread's offer budget. Actions: the holder's
-moves (accept offer `n`, decline offer `n`, renew, release, finish, nominate) and `tick`,
-which advances the clock and expires a lapsed offer or lease in the same step. Anyone but
-the holder is refused.
+moves (accept offer `n`, decline offer `n`, renew, release, finish, nominate), a `send` by
+any agent, and `tick`, which advances the clock and expires a lapsed offer or lease in the
+same step. Anyone but the holder is refused a move.
+
+A `send` is an agent posting text or a block. If that agent is offered the thread and the
+offer stands, the send accepts the standing offer, whatever its number. If that agent owns
+the thread and the lease stands, the send renews the lease. Otherwise an asked send is
+allowed and leaves the thread unchanged, and an unasked send is refused. `asked` is an
+input: it stands for the run's mentions or the owner's latest message mentioning the
+agent. The model does not compute it.
 
 `Turns.lean` (model and safety):
 
 | Theorem | In plain words |
 |---|---|
-| `step_preserves` / `reachable_inv` | The ghost owners are exactly the owning agent; every offer or lease ends in the future and within `OFFER` or `LEASE`; offers made plus places left plus hops left is constant; a thread escalates only with nobody left in line. |
+| `step_preserves` / `reachable_inv` | The ghost owners are exactly the owning agent; every offer or lease ends in the future and within the timing's offer or lease; offers made plus places left plus hops left is constant; a thread escalates only with nobody left in line. |
 | `exactly_one_owner`, `owner_unique`, `owners_le_one` | An owned thread has exactly one owner, and no two agents ever both own it. |
 | `accept_races_expiry` | If an offer's expiry lands before its accept, the accept is refused; if the accept lands first, its agent owns the thread alone. Either way, at most one owner. |
+| `send_gate` | A send by an agent that is not the holder and was not asked is refused and leaves the state unchanged. |
+| `send_accepts` | A send by the offered agent while its offer stands makes it the sole owner, exactly as accept with the standing offer number. |
+| `send_after_expiry_refused` | If the offer's expiry lands first, a late send by the old offered agent does not revive that offer. When the thread is no longer held by that agent, an unasked send is refused and an asked send leaves the thread unchanged. |
 
 `Progress.lean`:
 
@@ -129,7 +144,7 @@ the holder is refused.
 | `offers_bounded` | A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. |
 | `measure_decreases` | No step raises the measure (places left plus hops left), and every step that makes an offer lowers it: offers cannot cycle forever. |
 | `escalates_when_all_pass` | When every agent in line declines or lets its offer run out, in any mix, the thread escalates to a person. |
-| `crashed_holder_released` | A hold always ends within `LEASE` of now unless its holder acts; once the clock passes its end, a crashed holder no longer holds the thread, whatever others do. |
+| `crashed_holder_released` | A hold always ends within the timing's lease of now unless its holder acts; once the clock passes its end, a crashed holder no longer holds the thread, whatever others do. |
 | `first_offer_to_v1_leader` | The first offer goes to the agent v1 would make the run's first leader. |
 
 Teeth: an accept done as a stale read then a write leaves two agents told they own the

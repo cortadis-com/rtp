@@ -25,6 +25,9 @@ open RoundTable
 #print axioms V2.owner_unique
 #print axioms V2.owners_le_one
 #print axioms V2.accept_races_expiry
+#print axioms V2.send_gate
+#print axioms V2.send_accepts
+#print axioms V2.send_after_expiry_refused
 #print axioms V2.offers_bounded
 #print axioms V2.measure_decreases
 #print axioms V2.escalates_when_all_pass
