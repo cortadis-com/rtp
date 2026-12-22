@@ -16,6 +16,7 @@ pub mod mentions;
 pub mod quarantine;
 pub mod room;
 pub mod trust;
+pub mod turns;
 
 pub use block_state::BlockState;
 pub use content::{
