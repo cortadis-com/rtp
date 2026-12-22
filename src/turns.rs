@@ -208,8 +208,9 @@ pub struct Thread {
 
 impl Thread {
     /// Open a thread. The first agent in line is [`leads::first_leader`]; `rest` is the
-    /// rest of the ranked line, as the server built it. Returns the thread and its first
-    /// [`Happened::OfferMade`].
+    /// rest of the ranked line, as the server built it. An agent listed twice keeps only
+    /// its first place: no agent is offered the thread twice from the line. Returns the
+    /// thread and its first [`Happened::OfferMade`].
     pub fn open(
         mentioned: &[Principal],
         is_agent_member: impl Fn(&AgentId) -> bool,
@@ -221,7 +222,11 @@ impl Thread {
         let first = leads::first_leader(mentioned, is_agent_member, sender);
         let mut queue = VecDeque::with_capacity(1 + rest.len());
         queue.push_back(first);
-        queue.extend(rest.iter().cloned());
+        for agent in rest {
+            if !queue.contains(agent) {
+                queue.push_back(agent.clone());
+            }
+        }
         let line_len = queue.len() as u32;
         let mut thread = Self {
             status: Status::Done,
@@ -480,6 +485,9 @@ impl Thread {
                     }
                     self.hops += 1;
                     self.handed_by = Some(agent.clone());
+                    // The nominee gets its turn now, not again from the line. So the holder
+                    // is never still queued, and an expired offer never comes back to it.
+                    self.queue.retain(|queued| *queued != to);
                     happened.push(Happened::Nominated {
                         from: agent.clone(),
                         to: to.clone(),
@@ -557,6 +565,13 @@ mod tests {
         if matches!(thread.status(), Status::Escalated) {
             assert!(thread.queue.is_empty());
         }
+        if let Some(holder) = thread.holder() {
+            assert!(!thread.queue.contains(holder));
+        }
+        let mut queued: Vec<_> = thread.queue.iter().collect();
+        queued.sort();
+        queued.dedup();
+        assert_eq!(queued.len(), thread.queue.len());
     }
 
     #[test]
@@ -708,9 +723,11 @@ mod tests {
     fn at_most_n_plus_max_hops_offers() {
         let now = t0();
         let [a, b, c] = agents3();
-        let (mut thread, _) = open_line(&[a.clone(), b.clone(), c.clone()], now);
+        // The bound is tight when the nominees are not in the line; a nominee that is
+        // leaves it, and the thread makes fewer offers.
+        let (mut thread, _) = open_line(std::slice::from_ref(&a), now);
         let n = thread.line_len();
-        assert_eq!(n, 3);
+        assert_eq!(n, 1);
 
         thread.apply(&a, Move::Accept(0), now).unwrap();
         thread.apply(&a, Move::Nominate(b.clone()), now).unwrap();
@@ -822,6 +839,32 @@ mod tests {
         let wrong = offered.apply(&a, Move::Renew, now).unwrap_err();
         assert_eq!(wrong.error, Error::WrongState);
         assert_eq!(wrong.code(), Code::Conflict);
+    }
+
+    #[test]
+    fn an_expired_offer_never_comes_back_to_the_same_agent() {
+        let now = t0();
+        let [a, b, c] = agents3();
+        // Listed twice: only the first place counts.
+        let (mut thread, _) = open_line(&[a.clone(), a.clone(), b.clone()], now);
+        assert_eq!(thread.line_len(), 2);
+        let ends = thread.ends().unwrap();
+        thread.expire(ends);
+        assert_eq!(thread.holder(), Some(&b));
+        assert!(thread.send(&a, false, ends).is_err());
+
+        // Nominated while still in line: it leaves the line.
+        let (mut thread, _) = open_line(&[a.clone(), b.clone(), c.clone()], now);
+        thread.send(&a, false, now).unwrap();
+        thread.apply(&a, Move::Nominate(c.clone()), now).unwrap();
+        let ends = thread.ends().unwrap();
+        thread.expire(ends);
+        assert_eq!(thread.holder(), Some(&b));
+        thread
+            .apply(&b, Move::Decline(offer_no(&thread)), ends)
+            .unwrap();
+        assert_eq!(thread.status(), &Status::Escalated);
+        assert!(thread.send(&c, false, ends).is_err());
     }
 
     #[test]
