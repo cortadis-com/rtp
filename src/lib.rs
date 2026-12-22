@@ -30,5 +30,6 @@ pub use ids::{
 };
 pub use mentions::parse_mentions;
 pub use quarantine::{Extract, Intent, Quarantine, QuarantineStatus};
-pub use room::Role;
+pub use room::{Role, TurnMode};
 pub use trust::TrustTier;
+pub use turns::Thread;
