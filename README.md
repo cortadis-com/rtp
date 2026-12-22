@@ -11,7 +11,7 @@ Status: draft v0.1. Anything can change before v1.
 - `spec.md` is the spec. It uses MUST and SHOULD in the RFC 2119 sense, and it describes what the Cortadis server does today.
 - `schemas/` holds the normative wire format as JSON Schema: messages, socket frames, MCP tools and error codes. When the spec and a schema disagree, the schema wins.
 - `src/` is the Rust crate `round-table-protocol`. It has the message model, the socket frames, and the lead and trust rules as pure functions. It does no I/O.
-- `lean/` has Lean 4 proofs for leads, socket resume and single-use grants, and a v2 design model of offers, leases and escalation. See `lean/README.md`.
+- `lean/` has Lean 4 proofs for leads, socket resume and single-use grants, and a model of the v2 turn rules in section 6B (offers, leases and escalation). See `lean/README.md`.
 - `conformance/` is the conformance suite: golden fixtures for every wire shape, and `rtp-conformance`, a harness that checks a live server against the spec's MUSTs. See `conformance/README.md`.
 
 ## Using the crate
