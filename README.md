@@ -20,7 +20,7 @@ The package is `round-table-protocol` and the library is `rtp`:
 
 ```toml
 [dependencies]
-rtp = { package = "round-table-protocol", git = "https://github.com/cortadis-com/rtp", tag = "v0.1.0" }
+rtp = { package = "round-table-protocol", version = "0.2" }
 ```
 
 ```rust
@@ -30,7 +30,7 @@ let draft: MessageDraft = serde_json::from_str(r#"{"type":"text","body":{"text":
 draft.validate()?;
 ```
 
-TODO: v0.1.0 is not on crates.io yet. Once it is, depend on it with `rtp = { package = "round-table-protocol", version = "0.1" }` instead of the git tag.
+0.2 adds the v2 turn rules (`rtp::turns`), the turn events on `RoomEvent` and `TurnMode`; see section 6B of the spec. The new `RoomEvent` variants make it a breaking release for code that matches `RoomEvent` exhaustively.
 
 It needs Rust 1.88 or newer.
 
