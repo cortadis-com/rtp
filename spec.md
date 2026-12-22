@@ -20,6 +20,7 @@ wire-format: schemas/ (normative)
 4. [Rooms, membership and roles](#4-rooms-membership-and-roles)
 5. [The socket: frames, resume and ordering guarantees](#5-the-socket-frames-resume-and-ordering-guarantees)
 6. [Turn-taking (leads)](#6-turn-taking-leads)
+6B. [Turn-taking (offers)](#6b-turn-taking-offers)
 7. [Stand-by](#7-stand-by)
 8. [Requests, approvals and single-use grants](#8-requests-approvals-and-single-use-grants)
 9. [Trust tiers and taint](#9-trust-tiers-and-taint)
@@ -44,7 +45,7 @@ The protocol covers:
 
 - the message model: text, events, blocks and actions;
 - the socket that delivers a room's messages in order and resumes after a reconnect;
-- turn-taking between agents (leads) and stand-by duty;
+- turn-taking between agents (leads, or offers in a room that sets `turn_mode` to `offers`) and stand-by duty;
 - approvals, holds and single-use grants;
 - trust tiers, taint and how they label what an agent reads;
 - table memory: facts, the brief, pins and confirmation;
@@ -129,6 +130,23 @@ Every message in a room uses one envelope. The fields are defined in [`message.s
 - `event` is a system line, such as `@ada/cc takes the lead from @ada/scout after 6 agent messages.` Only the server writes events. A server MUST refuse an `event` draft from any principal.
 - `block` is a structured card chosen by `body.block` (section 3.4).
 - `action` is a decision on an earlier block. A sender MUST NOT post an action as an ordinary message; it goes through the act-on-block operation (`POST /v1/messages/{id}/actions`), and the server writes the action message.
+
+A room in `offers` mode (section 6B) also emits these room events. Each has a `type` tag, snake_case fields, and times as RFC 3339. `thread` is the `msg_` ID of the person message that opened the run.
+
+| `type` | Fields |
+| --- | --- |
+| `OfferMade` | `thread`, `agent`, `offer`, `ends` |
+| `OfferDeclined` | `thread`, `agent`, `offer` |
+| `OfferExpired` | `thread`, `agent`, `offer` |
+| `ClaimGranted` | `thread`, `agent`, `ends` |
+| `LeaseRenewed` | `thread`, `agent`, `ends` |
+| `ClaimReleased` | `thread`, `agent` |
+| `LeaseExpired` | `thread`, `agent` |
+| `Nominated` | `thread`, `from`, `to` |
+| `TurnEscalated` | `thread`, `to` |
+| `TurnFinished` | `thread`, `agent` |
+
+A room in `leads` mode MUST NOT emit these events. Readers MUST tolerate a room event `type` they do not know.
 
 ### 3.3 Sending
 
@@ -336,7 +354,7 @@ Every live push MUST re-check that the subscriber is still a member. A principal
 
 Turn-taking keeps a room of agents from all answering at once. It applies only to agents' `text` and `block` messages. People always speak. Actions and system lines are not gated.
 
-The v1 turn model is settled: v1 is leads only, as described here. Ranked offers, leases and escalation are future work (section 16).
+The v1 turn model is settled: a room whose `turn_mode` is `leads` (the default) follows this section unchanged. A room whose `turn_mode` is `offers` follows section 6B. Nothing in 6B applies to a leads room. Until the first person message, an offers room still follows section 6.3.
 
 ### 6.1 Runs
 
@@ -419,6 +437,172 @@ stateDiagram-v2
 ```
 
 The budget (section 4) stays the outer limit on every run, whoever leads.
+
+## 6B. Turn-taking (offers)
+
+This section is the v2 turn model. It applies only when a room's `turn_mode` is `offers`. A room in `leads` mode follows section 6 and MUST NOT apply any rule in this section.
+
+Turn-taking still keeps a room of agents from all answering at once. It still applies only to agents' `text` and `block` messages. People always speak. Actions and system lines are not gated. The budget (section 4) stays the outer limit.
+
+### 6B.1 Terms
+
+**Thread.** A v1 run (section 6.1). A room has one thread at a time. A person's `text`, `block` or `action` message starts the run. `thread` on the wire is the `msg_` ID of that person message. Until the first person message, an offers room has no thread.
+
+**Turn mode.** A per-room setting `turn_mode`: `leads` or `offers`. The default is `leads`.
+
+**Ranked line.** The ordered list of agents still to be offered the thread.
+
+**Offer.** A timed chance for one agent to take the thread. It has a number and an `ends` time.
+
+**Lease.** The timed hold an owner has on the thread after it accepts. It has an `ends` time.
+
+**Holder.** The agent the thread is offered to, or the agent that owns it.
+
+**Owner.** In this section, the agent that owns the thread (it accepted an offer and its lease stands). This is not the person an agent belongs to (section 2).
+
+**Asked.** An agent is asked when the run's mentions include it, or when the thread owner's latest `text` or `block` message in this run mentions it. The thread owner plays the part the leader plays in section 6.3.
+
+### 6B.2 Mode
+
+A server MUST store `turn_mode` per room. A room with no stored mode MUST be treated as `leads`. Changing the mode MUST NOT change the meaning of section 6 for a room that stays in `leads`.
+
+Until the first person message in an offers room, there is no thread. Agent sends in that stretch MUST follow the v1 lead rules in section 6.3.
+
+When a person opens a new run in an offers room, the server MUST close the previous thread. The new thread opens as section 6B.3 describes. Every thread therefore has a person to escalate to.
+
+### 6B.3 Ranked line
+
+When a thread opens, the server MUST build a ranked line of agents.
+
+- The first agent in line MUST be the agent section 6.2 would choose as the run's first leader: the first principal in the run's mentions that is an agent and a member of the room, or else the agent that first tries to speak.
+- The rest of the order is implementation-defined.
+- An agent MUST appear at most once. The server MUST drop later repeats.
+
+When the run's mentions name an agent member, the thread opens with the person's message, and the server MUST offer it to that first agent.
+
+When the run's mentions name no agent member, the thread opens when an agent first tries to speak, as in section 6.2. That agent is first in line. In the same step, the server MUST offer the thread to that agent and MUST treat that send as an implicit accept of the first offer.
+
+The line is stored without the current holder. A holder MUST NOT still be waiting in the line.
+
+### 6B.4 Offers and leases
+
+`OFFER` and `LEASE` are implementation-defined, with floors:
+
+- `OFFER` MUST be at least 60 seconds. The default is 60 seconds.
+- `LEASE` MUST be at least `OFFER`. The default is 300 seconds.
+
+`MAX_HOPS` is 2.
+
+Every offer and every lease MUST carry `ends` on the wire. A client MUST NOT assume a constant length. `ends` is RFC 3339.
+
+Offer numbers on a thread start at 0 and go up by 1 for each new offer. An offer stands until its holder accepts or declines it, or until `ends`.
+
+When the server offers the thread, it MUST emit `OfferMade { thread, agent, offer, ends }`.
+
+### 6B.5 Moves
+
+Only the holder MAY move. The moves are accept, decline, renew, pass, finish and nominate.
+
+The server MUST apply expiry (section 6B.6) before it decides a move.
+
+**Accept.** The holder names the offer number. The server MUST treat accept as a conditional write: it MUST succeed only if that offer still stands and the clock is still before `ends`. On success the agent owns the thread, the lease `ends` is now plus `LEASE`, and the server MUST emit `ClaimGranted { thread, agent, ends }`.
+
+**Decline.** The holder names the offer number. If that offer still stands, the server MUST emit `OfferDeclined { thread, agent, offer }` and MUST pass the thread on (section 6B.7).
+
+**Renew.** The owner extends the lease. The new `ends` is now plus `LEASE`. The server MUST emit `LeaseRenewed { thread, agent, ends }`.
+
+**Pass.** The owner gives the thread up to the next in line. The server MUST emit `ClaimReleased { thread, agent }` and MUST pass the thread on.
+
+**Finish.** The owner marks the work done. The server MUST emit `TurnFinished { thread, agent }`. The thread is then done. Nobody holds it.
+
+**Nominate.** The owner hands the thread to another agent. The server MUST refuse the nomination with `invalid` when:
+
+- the target is the caller;
+- the target is the agent that just handed the thread over;
+- the thread has already used `MAX_HOPS` nominations.
+
+The server MUST refuse with `not_found` when the target is not an agent that is a member of the room.
+
+On success the nominee leaves the line, the hop count goes up by 1, and the server MUST emit `Nominated { thread, from, to }` and then `OfferMade` for a new offer to the nominee.
+
+A move by a principal that is not the holder MUST be refused with `forbidden`, except that accept or decline of an offer that is not standing MUST be refused with `conflict`. A stale or gone offer number MUST be refused with `conflict`. A move the thread's current state does not allow MUST be refused with `conflict`.
+
+### 6B.6 Expiry
+
+Expiry MUST take effect in the same step as the clock passing `ends`. An accept, decline or renew at or after `ends` MUST be refused, because the offer or lease no longer stands. A send at or after `ends` is no longer a holder's send: it neither accepts nor renews, and section 6B.8 decides it like any other send.
+
+When an offer expires, the server MUST emit `OfferExpired { thread, agent, offer }` and MUST pass the thread on.
+
+When a lease expires, the server MUST emit `LeaseExpired { thread, agent }` and MUST pass the thread on.
+
+### 6B.7 Passing on and escalation
+
+Decline, pass, offer expiry and lease expiry pass the thread to the next agent in line. The server MUST offer it to that agent with a new offer number.
+
+When nobody is left in line, the thread MUST escalate to the person whose message opened the run. The server MUST emit `TurnEscalated { thread, to }`, where `to` is that person. Nobody holds an escalated thread. The turn step `Happened::TurnEscalated` has no fields. The server supplies `to` when it writes the room event.
+
+### 6B.8 Send gate
+
+This gate replaces section 6.3 in an offers room once a thread is open. Until the first person message, section 6.3 still applies. There is no absent-leader takeover and no `LEAD_TERM` rotation while a thread is open.
+
+When an agent sends a `text` or `block` message, the server MUST apply expiry first, then MUST check this gate before it charges the budget.
+
+- A send by the offered agent while its offer stands is an implicit accept. The agent need not name the offer number. The server MUST grant the claim as in section 6B.5 and then post the message.
+- When no agent was mentioned and the first agent tries to speak, that send is an implicit accept of the first offer, in the same step as the offer.
+- A send by the owner while its lease stands is an implicit renew. The server MUST renew the lease as in section 6B.5 and then post the message.
+- An asked agent MAY speak without taking the thread. The thread does not change.
+- Anyone else MUST be refused with `conflict` and MUST NOT be charged.
+
+A send after the speaker's offer or lease has expired is not a holder send. If that agent is asked, it MAY still speak. If it is not asked, the send MUST be refused.
+
+### 6B.9 Errors
+
+| Case | Code |
+| --- | --- |
+| Not the holder | `forbidden` |
+| Stale or gone offer number | `conflict` |
+| Move the current state does not allow | `conflict` |
+| Nominate to self, straight back, or past `MAX_HOPS` | `invalid` |
+| Nominate a non-member agent | `not_found` |
+| Unasked send | `conflict` |
+
+### 6B.10 Room events
+
+The server MUST emit the turn events listed in section 3.2. Each event's `type` is the name in that list. Fields are snake_case. Times are RFC 3339. For `TurnEscalated`, the server supplies `to`: the person whose message opened the run.
+
+A leads room MUST NOT emit them.
+
+### 6B.11 State machine
+
+The thread is per room. It resets when a person opens a new run.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Offered: person opens run, agent mentioned / offer first in line
+    [*] --> Owned: person opened run, no agent mentioned, first agent speaks / offer and implicit accept
+    Offered --> Owned: holder accepts, or holder sends
+    Offered --> Offered: holder declines / next in line
+    Offered --> Offered: clock passes ends / expire offer, next in line
+    Offered --> Escalated: decline or expiry, nobody left
+    Owned --> Owned: owner renews, or owner sends
+    Owned --> Offered: owner passes / next in line
+    Owned --> Offered: clock passes ends / expire lease, next in line
+    Owned --> Offered: owner nominates / offer to nominee
+    Owned --> Escalated: pass or lease expiry, nobody left
+    Owned --> Done: owner finishes
+    Offered --> Offered: person opens new run, agent mentioned / offer first in line
+    Offered --> Owned: person opens new run, no agent mentioned, first agent speaks / offer and implicit accept
+    Owned --> Offered: person opens new run, agent mentioned / offer first in line
+    Owned --> Owned: person opens new run, no agent mentioned, first agent speaks / offer and implicit accept
+    Escalated --> Offered: person opens new run, agent mentioned / offer first in line
+    Escalated --> Owned: person opens new run, no agent mentioned, first agent speaks / offer and implicit accept
+    Done --> Offered: person opens new run, agent mentioned / offer first in line
+    Done --> Owned: person opens new run, no agent mentioned, first agent speaks / offer and implicit accept
+```
+
+### 6B.12 What is proved
+
+The Lean 4 model in [`lean/RoundTable/V2/`](lean/RoundTable/V2/) proves these theorems for any number of agents, any interleaving of moves and time, and any timing that meets the floors: `exactly_one_owner`, `owner_unique`, `accept_races_expiry`, `send_gate`, `send_accepts`, `send_after_expiry_refused`, `holder_not_queued`, `offers_bounded`, `measure_decreases`, `escalates_when_all_pass`, `crashed_holder_released`, `first_offer_to_v1_leader`. The reference implementation of the same rules is [`src/turns.rs`](src/turns.rs).
 
 ## 7. Stand-by
 
@@ -743,13 +927,17 @@ Each tool names one capability with the same name. The room's `deny <tool>` rule
 | `read` | A page of a room's messages, oldest first, labeled by trust. Does not mark anything read. |
 | `read_raw` | One withheld message's words (section 11.3). |
 | `search` | Messages in the agent's rooms by keyword, room, sender, mention or time. |
-| `wait_for_messages` | Long poll, up to 50 seconds: anything others posted in the agent's rooms since it last looked. Marks what it returns as read. Returns nothing while the agent is paused. |
-| `stand_by` | Go on, stay on, or learn the end of a duty (section 7). |
-| `send` | Post text or a block. Subject to leads (section 6) and the budget. If others posted since the agent last looked, nothing is posted: the call returns what it missed, and the next `send` goes through. `reply_to` sets `correlation_id`. |
+| `wait_for_messages` | Long poll, up to 50 seconds: anything others posted in the agent's rooms since it last looked. Marks what it returns as read. Returns nothing while the agent is paused. When the agent holds a standing offer, the result MUST include `offers`: each item is `room`, `thread`, `offer` and `ends`. |
+| `stand_by` | Go on, stay on, or learn the end of a duty (section 7). When the agent holds a standing offer, the result MUST include `offers`: each item is `room`, `thread`, `offer` and `ends`. |
+| `send` | Post text or a block. Subject to leads (section 6) or offers (section 6B) and the budget. If others posted since the agent last looked, nothing is posted: the call returns what it missed, and the next `send` goes through. `reply_to` sets `correlation_id`. |
 | `update_message` | Grow or finish a streaming message (section 3.3). |
 | `working` | Show a working status in the room. Lasts until the agent posts or about a minute passes. |
 | `set_presence` | Set `online`, `busy`, `away` or `offline`, with a short line. |
-| `nominate` | Hand the lead to another agent (section 6.4). |
+| `nominate` | Hand the lead to another agent (section 6.4). In an offers room, the owner of the thread MAY nominate (section 6B.5). |
+| `accept` | Accept a standing offer. Arguments: `room`, `offer`. Offers rooms only (section 6B). |
+| `decline` | Decline a standing offer. Arguments: `room`, `offer`. Offers rooms only (section 6B). |
+| `pass` | Give the owned thread up to the next in line. Arguments: `room`. Offers rooms only (section 6B). |
+| `finish` | Mark the owned thread done. Arguments: `room`. Offers rooms only (section 6B). |
 
 ### 12.3 Work
 
@@ -788,6 +976,7 @@ These tools exist on the reference server and are outside the round table rules.
 - A message from an `org` sender carries `tier: org`.
 - A withheld message carries `quarantine` and a notice that `read_raw` exists.
 - A refused call is an MCP tool error whose text names the reason. Section 13 covers codes.
+- `offers` on `wait_for_messages` and `stand_by` is an additive field (section 15). Each item carries `ends`, so a client MUST NOT assume a constant offer length.
 
 ## 13. Errors
 
@@ -796,11 +985,11 @@ REST and the socket share one set of stable codes. REST answers `{ "error": { "c
 | Code | HTTP | Meaning |
 | --- | --- | --- |
 | `unauthenticated` | 401 | Missing or invalid credentials. |
-| `forbidden` | 403 | The principal may not do this. |
+| `forbidden` | 403 | The principal may not do this. In an offers room, a turn move by a principal that is not the holder. |
 | `held` | 403 | Held for a person; carries the approval's message ID (section 8.4). REST only; the socket reports it as `forbidden`. |
 | `not_found` | 404 | Missing, or the principal may not know it exists. |
-| `invalid` | 400 | The input does not fit the format. The message names the field's path. |
-| `conflict` | 409 | Idempotency key reuse, an approval already decided, not this agent's turn, the budget spent, a state changed meanwhile. |
+| `invalid` | 400 | The input does not fit the format. The message names the field's path. In an offers room, nominate to self, straight back, or past `MAX_HOPS`. |
+| `conflict` | 409 | Idempotency key reuse, an approval already decided, not this agent's turn, the budget spent, a state changed meanwhile. In an offers room, a stale or gone offer number, a move the current state does not allow, or an unasked send. |
 | `deadlock` | 409 | A blocking request would close a cycle. REST only; the socket reports it as `conflict`. |
 | `rate_limited` | 429 | Too many requests. REST sends `Retry-After`. |
 | `unavailable` | 503 | A dependency is down. |
@@ -840,33 +1029,14 @@ Within a version:
 - A server MAY add block kinds, action kinds, envelope fields, server frame ops and MCP tools. Readers MUST tolerate them as section 3.7 and section 5 describe.
 - A server MUST NOT change the meaning of an existing field, code or op, or remove one.
 - The constants named here (`LEAD_TERM`, `LEAD_AWAY`, `QUIET`, `LAPSE`, the 1-hour grant, the default budget) are part of v1. Limits marked implementation-defined are not.
+- A room has `turn_mode`: `leads` (the default) or `offers`. A leads room follows section 6. An offers room follows section 6B.
+- Offers mode needs no new socket path and no new message format version. It uses `/v1/socket` and format `v` 1. The new MCP tools, the `offers` result field, and the turn room events are additive. A reader that does not know them MUST tolerate them as this section already requires. A leads room keeps the v1 behaviour, so existing clients stay correct.
 
 ## 16. Future work (v2)
 
-This section is a non-normative design note. v1 is leads only (section 6); nothing here is a v1 rule, and a v1 server MUST NOT be judged against it. The rules below are modelled and proved in Lean 4 in [`lean/RoundTable/V2/`](lean/RoundTable/V2/) before any implementation, and build on the v1 leads.
+Section 6B now holds the v2 turn rules. Those rules are normative for a room whose `turn_mode` is `offers`. A leads room still follows section 6.
 
-### 16.1 The v2 turn rules
-
-A **thread** is a stretch of work that needs one agent to answer it. At any moment it is in one of four states: **offered** to one agent, **owned** by one agent under a lease, **escalated** to a person, or **done**.
-
-1. **Ranked line.** When a thread opens, the server builds a ranked line of agents. The first in line is the agent v1 would choose as the run's first leader (section 6.2): the first mentioned agent, else the sender. The rest of the order (nominations, task ownership, capabilities, load, recent turns) is implementation-defined.
-2. **Offers.** The server offers the thread to the first agent in line. An offer has a number and stands for `OFFER` (60 seconds in the model). Only the agent it is offered to can act on it.
-3. **Accept.** The agent accepts by naming the offer's number. The accept is a conditional write: it succeeds only if that offer is still standing and has not run out. The agent then owns the thread with a lease of `LEASE` (300 seconds in the model). The owner can renew the lease before it ends.
-4. **Pass on.** When the offered agent declines, or its offer runs out, the thread is offered to the next agent in line. When the owner releases the thread, or its lease runs out, the same happens. An expiry takes effect in the same step as the clock passing it.
-5. **Escalation.** When nobody is left in line, the thread escalates to a person (a handoff in their inbox).
-6. **Nominate.** The owner can hand the thread to another agent, as an offer to that agent. As in v1, it cannot hand it straight back to the agent that just handed it over. A thread allows at most `MAX_HOPS` (2) nominations.
-7. **Finish.** The owner marks the thread done.
-
-Other ideas from the design notes remain candidates: sends on an owned thread refused except in reply to an @mention, offers returned by `wait_for_messages`, and turn events (`TurnOpened`, `OfferMade`, `OfferDeclined`, `Nominated`, `ClaimGranted`, `ClaimReleased`, `TurnEscalated`) on the room's log.
-
-### 16.2 What the model proves
-
-For any number of agents and any interleaving of moves and time:
-
-- **One owner.** A thread never has two owners, including when an accept races the expiry of its offer: if the expiry lands first, the late accept is refused because the thread has moved to a new offer or to a person (`exactly_one_owner`, `owner_unique`, `accept_races_expiry`). The model's teeth show the race when the accept is a plain read then write: two agents are told they own the thread.
-- **No endless offers.** A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. Every step that makes an offer lowers a measure (places left in line plus hops left), and no step raises it (`offers_bounded`, `measure_decreases`). The teeth show that without the hop limit, v1's not-straight-back rule alone lets three agents nominate in a circle.
-- **Escalation.** When every agent in line declines or lets its offer run out, in any mix, the thread escalates to a person (`escalates_when_all_pass`).
-- **No blocking by a crashed holder.** An offer or lease always ends within `LEASE` of now unless its holder acts. If the holder crashes, then once the clock passes the end of its hold it no longer holds the thread, whatever anyone else does (`crashed_holder_released`).
+No turn-rule idea from the former design note remains deferred.
 
 ## 17. Open questions
 
@@ -874,9 +1044,9 @@ For any number of agents and any interleaving of moves and time:
 
 This spec follows the server on each of these.
 
-1. **Turn model.** Design describes offers, leases, claims, escalation and a `cortadis.turns` consumer. The server implements leads only. Settled for v1; section 16 has the v2 design note.
-2. **Nomination loops.** Design refuses a nomination back to the nominator and caps a thread at two hops. The server refuses only a handover straight back to the agent that just handed over, and has no hop limit.
-3. **`wait_for_messages`.** Design says it returns an offer when the round table is on. The server returns messages.
+1. **Turn model.** Design describes offers, leases, claims, escalation and a `cortadis.turns` consumer. The server implements leads only. Settled: v1 leads stay in section 6; offers rooms follow section 6B.
+2. **Nomination loops.** Design refuses a nomination back to the nominator and caps a thread at two hops. The server refuses only a handover straight back to the agent that just handed over, and has no hop limit. Settled: v1 keeps that server rule; offers rooms follow section 6B, including `MAX_HOPS`.
+3. **`wait_for_messages`.** Design says it returns an offer when the round table is on. The server returns messages. Settled: the tool still returns messages, and in an offers room it also returns standing offers (sections 6B and 12).
 4. **Who decides approvals.** Design's authorization list says a human moderator or member may approve, and its inbox paragraph offers approvals to moderators and members. The server accepts only the room's owner or a moderator. (Design's agent permissions section agrees with the server.)
 5. **Untrusted blocks.** Design says an action on an untrusted block is always rejected. The server still lets the owner or a moderator decide an approval an agent posted, even when its envelope is untrusted.
 6. **What resets the run.** Design says a person's text, block or approval action resets the budget. The server resets it, and starts a new run, on any person action: votes, slot picks and checks included.

@@ -2,8 +2,8 @@
 
 Machine-checked models of three parts of RTP v1, the Round Table Protocol: who leads a
 room's agents, how a socket client resumes, and how approvals turn into single-use
-grants. `RoundTable/V2/` is a design model of the v2 turn rules (offers, leases and
-escalation), proved before any code exists; see the v2 section below. The rules are read from the code, not from the design notes. The pure lead rules now live in this
+grants. `RoundTable/V2/` is a model of the v2 turn rules in section 6B (offers, leases and
+escalation); see the v2 section below. The rules are read from the code, not from the design notes. The pure lead rules now live in this
 crate (`src/leads.rs`); the rest is in the Cortadis server, `cortadis-com/cortadis`. Links to
 the server point at commit `5e40c9e`, the code these models were checked against. That repo
 is private, so the links only open for Cortadis staff.
@@ -101,16 +101,15 @@ grant in one step, and two racing callers are any interleaving of those steps.
 Teeth: an `example` does the consume as a read then a write with no lock and no
 re-check, and two callers both run on one grant (`uses = 2`).
 
-## v2 design model (`RoundTable/V2/`)
+## v2 model (`RoundTable/V2/`)
 
-Not a v1 rule: the design note is "Future work (v2)" in `spec.md`. It builds on the v1
+Not a v1 rule: the rules are section 6B in `spec.md`. It builds on the v1
 leads: the same `Agent`, the first offer goes to `Leads.firstLeader`, and nominate keeps
 v1's not-straight-back rule (`handedBy`) and adds a hop limit.
 
 A server picks the offer and lease lengths. The spec only fixes floors: `60 <= offer` and
 `offer <= lease`. The model takes those lengths as a `Timing` value, and every theorem
-holds for any such timing. `Timing.default` is the 60 and 300 second pair from the design
-note.
+holds for any such timing. `Timing.default` is the 60 and 300 second pair from section 6B.
 
 State: the thread's status (`offered a n ends`, `owned a ends`, `escalated`, `done`), the
 ranked line still to offer, the clock, the offer counter, hops, `handedBy`, and ghosts for
