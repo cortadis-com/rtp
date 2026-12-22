@@ -21,6 +21,7 @@ open RoundTable
 #print axioms Grants.decision_final
 #print axioms Grants.one_grant_per_command
 #print axioms V2.reachable_inv
+#print axioms V2.holder_not_queued
 #print axioms V2.exactly_one_owner
 #print axioms V2.owner_unique
 #print axioms V2.owners_le_one

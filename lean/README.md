@@ -114,10 +114,12 @@ note.
 
 State: the thread's status (`offered a n ends`, `owned a ends`, `escalated`, `done`), the
 ranked line still to offer, the clock, the offer counter, hops, `handedBy`, and ghosts for
-the agents told they own the thread and the thread's offer budget. Actions: the holder's
-moves (accept offer `n`, decline offer `n`, renew, release, finish, nominate), a `send` by
-any agent, and `tick`, which advances the clock and expires a lapsed offer or lease in the
-same step. Anyone but the holder is refused a move.
+the agents told they own the thread and the thread's offer budget. The line is stored
+without duplicates: a new thread keeps the first occurrence of each agent. Nominate takes
+the target out of the line, so the holder is never still waiting in the queue. Actions: the
+holder's moves (accept offer `n`, decline offer `n`, renew, release, finish, nominate), a
+`send` by any agent, and `tick`, which advances the clock and expires a lapsed offer or
+lease in the same step. Anyone but the holder is refused a move.
 
 A `send` is an agent posting text or a block. If that agent is offered the thread and the
 offer stands, the send accepts the standing offer, whatever its number. If that agent owns
@@ -130,18 +132,19 @@ agent. The model does not compute it.
 
 | Theorem | In plain words |
 |---|---|
-| `step_preserves` / `reachable_inv` | The ghost owners are exactly the owning agent; every offer or lease ends in the future and within the timing's offer or lease; offers made plus places left plus hops left is constant; a thread escalates only with nobody left in line. |
+| `step_preserves` / `reachable_inv` | The ghost owners are exactly the owning agent; every offer or lease ends in the future and within the timing's offer or lease; offers made plus places left plus hops left is at most the budget; a thread escalates only with nobody left in line; the line has no duplicates and the holder is not in it. |
+| `holder_not_queued` | In every reachable state the holder is not in the queue and the queue has no duplicates. |
 | `exactly_one_owner`, `owner_unique`, `owners_le_one` | An owned thread has exactly one owner, and no two agents ever both own it. |
 | `accept_races_expiry` | If an offer's expiry lands before its accept, the accept is refused; if the accept lands first, its agent owns the thread alone. Either way, at most one owner. |
 | `send_gate` | A send by an agent that is not the holder and was not asked is refused and leaves the state unchanged. |
 | `send_accepts` | A send by the offered agent while its offer stands makes it the sole owner, exactly as accept with the standing offer number. |
-| `send_after_expiry_refused` | If the offer's expiry lands first, a late send by the old offered agent does not revive that offer. When the thread is no longer held by that agent, an unasked send is refused and an asked send leaves the thread unchanged. |
+| `send_after_expiry_refused` | If the offer's expiry lands first, the old offered agent is no longer the holder, with no side condition. A late unasked send is refused and a late asked send leaves the thread unchanged, so the late send does not make that agent owner. |
 
 `Progress.lean`:
 
 | Theorem | In plain words |
 |---|---|
-| `offers_bounded` | A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. |
+| `offers_bounded` | A thread with a line of `n` agents makes at most `n + MAX_HOPS` offers. Deduping the line can only shorten it, so the same bound holds. |
 | `measure_decreases` | No step raises the measure (places left plus hops left), and every step that makes an offer lowers it: offers cannot cycle forever. |
 | `escalates_when_all_pass` | When every agent in line declines or lets its offer run out, in any mix, the thread escalates to a person. |
 | `crashed_holder_released` | A hold always ends within the timing's lease of now unless its holder acts; once the clock passes its end, a crashed holder no longer holds the thread, whatever others do. |

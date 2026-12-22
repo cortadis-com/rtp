@@ -31,6 +31,10 @@ thread and the lease stands, the send is an implicit renew. Otherwise an asked s
 allowed and leaves the thread unchanged; an unasked send is refused. `asked` is an input:
 it stands for the run's mentions or the owner's latest message mentioning the agent.
 
+The ranked line is stored without duplicates: `State.start` keeps the first occurrence of
+each agent. `nominate` takes the target out of the line, so the holder is never still
+waiting in the queue.
+
 This file has the model and the safety half: the invariant, exactly one owner, the
 accept-versus-expiry race, and the send gate. `RoundTable/V2/Progress.lean` has the
 progress half.
@@ -105,9 +109,106 @@ def advance (t : Timing) (s : State) : State :=
 def line (mentions : List Agent) (sender : Agent) (rest : List Agent) : List Agent :=
   firstLeader mentions sender :: rest
 
+/-- Reverse keeps uniqueness: `≠` is symmetric. -/
+theorem nodup_reverse {l : List Agent} : l.reverse.Nodup ↔ l.Nodup := by
+  constructor
+  · intro h
+    unfold List.Nodup at h ⊢
+    rw [List.pairwise_reverse] at h
+    exact h.imp fun hne => Ne.symm hne
+  · intro h
+    unfold List.Nodup at h ⊢
+    rw [List.pairwise_reverse]
+    exact h.imp fun hne => Ne.symm hne
+
+theorem eraseDups_loop_nodup :
+    ∀ (as bs : List Agent), bs.Nodup → (List.eraseDups.loop as bs).Nodup := by
+  intro as
+  induction as with
+  | nil =>
+    intro bs hbs
+    exact nodup_reverse.2 hbs
+  | cons a as ih =>
+    intro bs hbs
+    simp only [List.eraseDups.loop]
+    cases h : bs.elem a with
+    | true =>
+      simp [h]
+      exact ih bs hbs
+    | false =>
+      simp [h]
+      apply ih
+      rw [List.nodup_cons]
+      refine ⟨?_, hbs⟩
+      intro ha
+      have ht : bs.elem a = true := List.elem_eq_true_of_mem ha
+      rw [h] at ht
+      cases ht
+
+theorem eraseDups_nodup (q : List Agent) : q.eraseDups.Nodup :=
+  eraseDups_loop_nodup q [] List.nodup_nil
+
+theorem eraseDups_loop_le :
+    ∀ (as bs : List Agent),
+      (List.eraseDups.loop as bs).length ≤ as.length + bs.length := by
+  intro as
+  induction as with
+  | nil =>
+    intro bs
+    simp [List.eraseDups.loop]
+  | cons a as ih =>
+    intro bs
+    simp only [List.eraseDups.loop]
+    cases h : bs.elem a with
+    | false =>
+      simp [h]
+      have := ih (a :: bs)
+      simp [List.length_cons] at this
+      omega
+    | true =>
+      simp [h]
+      have := ih bs
+      simp [List.length_cons]
+      omega
+
+theorem eraseDups_length_le (q : List Agent) : q.eraseDups.length ≤ q.length := by
+  simpa using eraseDups_loop_le q []
+
+theorem eraseDups_loop_suffix :
+    ∀ (as bs : List Agent),
+      ∃ rest, List.eraseDups.loop as bs = bs.reverse ++ rest := by
+  intro as
+  induction as with
+  | nil =>
+    intro bs
+    exact ⟨[], by simp [List.eraseDups.loop]⟩
+  | cons a as ih =>
+    intro bs
+    simp only [List.eraseDups.loop]
+    cases h : bs.elem a with
+    | false =>
+      simp [h]
+      obtain ⟨rest, hr⟩ := ih (a :: bs)
+      refine ⟨a :: rest, ?_⟩
+      rw [hr, List.reverse_cons, List.append_assoc]
+      rfl
+    | true =>
+      simp [h]
+      exact ih bs
+
+/-- `eraseDups` keeps the first occurrence, so a nonempty line keeps its head. -/
+theorem eraseDups_cons (a : Agent) (q : List Agent) :
+    ∃ t, (a :: q).eraseDups = a :: t := by
+  have hloop : (a :: q).eraseDups = List.eraseDups.loop q [a] := by
+    simp [List.eraseDups, List.eraseDups.loop, List.elem]
+  obtain ⟨t, ht⟩ := eraseDups_loop_suffix q [a]
+  refine ⟨t, ?_⟩
+  rw [hloop, ht]
+  rfl
+
 def State.start (q : List Agent) : State :=
-  { status := .done, queue := q, now := 0, offers := 0, hops := 0, handedBy := none,
-    owners := [], total := q.length + MAX_HOPS }
+  { status := .done, queue := q.eraseDups, now := 0, offers := 0, hops := 0, handedBy := none,
+    owners := [], total := q.eraseDups.length + MAX_HOPS }
 
 /-- A new thread: the first agent in line is offered it. -/
 def State.init (t : Timing) (q : List Agent) : State := advance t (State.start q)
@@ -137,7 +238,7 @@ inductive Move where
   | release
   /-- The work is done. -/
   | finish
-  /-- Hand the thread to another agent. -/
+  /-- Hand the thread to another agent. The target is taken out of the line. -/
   | nominate (to : Agent)
 
 inductive Action where
@@ -184,7 +285,8 @@ def move (t : Timing) (s : State) (a : Agent) : Move → State × Out
     | .owned _ _ =>
       if to ≠ a ∧ s.hops < MAX_HOPS ∧ s.handedBy ≠ some to then
         ({ s with status := .offered to s.offers (s.now + t.offer), offers := s.offers + 1,
-                  hops := s.hops + 1, handedBy := some a, owners := [] }, .ok)
+                  hops := s.hops + 1, handedBy := some a, owners := [],
+                  queue := s.queue.erase to }, .ok)
       else (s, .refused)
     | _ => (s, .refused)
 
@@ -232,14 +334,20 @@ def Live (t : Timing) (s : State) : Prop :=
   | .owned _ e => s.now < e ∧ e ≤ s.now + t.lease
   | _ => True
 
-/-- Every offer made spends one place in line or one hop. -/
+/-- Every offer made spends one place in line or one hop. Nominate can also drop a
+place still waiting in line, so the sum is at most the budget. -/
 abbrev Bound (s : State) : Prop :=
-  s.offers + s.queue.length + (MAX_HOPS - s.hops) = s.total ∧ s.hops ≤ MAX_HOPS
+  s.offers + s.queue.length + (MAX_HOPS - s.hops) ≤ s.total ∧ s.hops ≤ MAX_HOPS
 
 /-- A thread escalates only when nobody is left in line. -/
 abbrev EscOk (s : State) : Prop := s.status = .escalated → s.queue = []
 
-abbrev Inv (t : Timing) (s : State) : Prop := OwnersOk s ∧ Live t s ∧ Bound s ∧ EscOk s
+/-- The line has no duplicates, and the holder, if any, is not still waiting in it. -/
+abbrev QueueOk (s : State) : Prop :=
+  s.queue.Nodup ∧ ∀ a, holder s = some a → a ∉ s.queue
+
+abbrev Inv (t : Timing) (s : State) : Prop :=
+  OwnersOk s ∧ Live t s ∧ Bound s ∧ EscOk s ∧ QueueOk s
 
 theorem owners_of_owned (s : State) (a : Agent) (e : Nat) (ho : OwnersOk s)
     (hst : s.status = .owned a e) : s.owners = [a] := by
@@ -277,39 +385,49 @@ theorem holder_owned (s : State) (a b : Agent) (e : Nat)
   rw [hst] at hh
   exact Option.some.inj hh
 
-theorem advance_inv (t : Timing) (s : State) (hb : Bound s) : Inv t (advance t s) := by
+theorem advance_inv (t : Timing) (s : State) (hb : Bound s) (hn : s.queue.Nodup) :
+    Inv t (advance t s) := by
   obtain ⟨hsum, hh⟩ := hb
   cases hq : s.queue with
   | nil =>
     have e : advance t s = { s with status := .escalated, owners := [] } := by
       simp [advance, hq]
     rw [e]
-    refine ⟨rfl, trivial, ⟨hsum, hh⟩, fun _ => hq⟩
+    refine ⟨rfl, trivial, ⟨hsum, hh⟩, fun _ => hq, hn, ?_⟩
+    intro a ha
+    simp [holder] at ha
   | cons a q =>
     have e : advance t s = { s with status := .offered a s.offers (s.now + t.offer), queue := q,
                                     offers := s.offers + 1, owners := [] } := by
       simp [advance, hq]
     rw [e]
-    rw [hq] at hsum
-    have hsum' : s.offers + (q.length + 1) + (MAX_HOPS - s.hops) = s.total := hsum
-    refine ⟨rfl, ?_, ⟨?_, hh⟩, ?_⟩
+    rw [hq] at hsum hn
+    have hnq := List.nodup_cons.mp hn
+    have hsum' : s.offers + (q.length + 1) + (MAX_HOPS - s.hops) ≤ s.total := hsum
+    refine ⟨rfl, ?_, ⟨?_, hh⟩, ?_, hnq.2, ?_⟩
     · show s.offers < s.offers + 1 ∧ s.now < s.now + t.offer ∧ s.now + t.offer ≤ s.now + t.offer
       exact ⟨Nat.lt_succ_self _, Nat.lt_add_of_pos_right (offer_pos t), Nat.le_refl _⟩
-    · show s.offers + 1 + q.length + (MAX_HOPS - s.hops) = s.total
+    · show s.offers + 1 + q.length + (MAX_HOPS - s.hops) ≤ s.total
       omega
     · intro hx
       cases hx
+    · intro x hx
+      have : a = x := by
+        simp [holder] at hx
+        exact hx
+      rw [← this]
+      exact hnq.1
 
 theorem start_bound (q : List Agent) : Bound (State.start q) := by
-  show 0 + q.length + (MAX_HOPS - 0) = q.length + MAX_HOPS ∧ 0 ≤ MAX_HOPS
+  show 0 + q.eraseDups.length + (MAX_HOPS - 0) ≤ q.eraseDups.length + MAX_HOPS ∧ 0 ≤ MAX_HOPS
   exact ⟨by omega, Nat.zero_le _⟩
 
 theorem init_inv (t : Timing) (q : List Agent) : Inv t (State.init t q) :=
-  advance_inv t _ (start_bound q)
+  advance_inv t _ (start_bound q) (eraseDups_nodup q)
 
 theorem move_inv (t : Timing) (s : State) (a : Agent) (m : Move) (h : Inv t s)
     (hh : holder s = some a) : Inv t (move t s a m).1 := by
-  obtain ⟨ho, hl, hb, he⟩ := h
+  obtain ⟨ho, hl, hb, he, hq⟩ := h
   cases m with
   | accept n =>
     cases hst : s.status with
@@ -320,43 +438,49 @@ theorem move_inv (t : Timing) (s : State) (a : Agent) (m : Move) (h : Inv t s)
           simp only [move, hst, if_pos hc]
         rw [eq]
         have h0 := owners_of_offered s b k e ho hst
-        refine ⟨?_, ?_, hb, ?_⟩
+        refine ⟨?_, ?_, hb, ?_, hq.1, ?_⟩
         · show a :: s.owners = [a]
           rw [h0]
         · show s.now < s.now + t.lease ∧ s.now + t.lease ≤ s.now + t.lease
           exact ⟨Nat.lt_add_of_pos_right (lease_pos t), Nat.le_refl _⟩
         · intro hx
           cases hx
+        · intro x hx
+          have : a = x := by
+            simp [holder] at hx
+            exact hx
+          rw [← this]
+          exact hq.2 a hh
       · have eq : (move t s a (.accept n)).1 = s := by simp only [move, hst, if_neg hc]
         rw [eq]
-        exact ⟨ho, hl, hb, he⟩
+        exact ⟨ho, hl, hb, he, hq⟩
     | owned b e =>
       have eq : (move t s a (.accept n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a (.accept n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a (.accept n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
   | decline n =>
     cases hst : s.status with
     | offered b k e =>
       by_cases hc : k = n
       · have eq : (move t s a (.decline n)).1 = advance t s := by simp only [move, hst, if_pos hc]
         rw [eq]
-        exact advance_inv t s hb
+        exact advance_inv t s hb hq.1
       · have eq : (move t s a (.decline n)).1 = s := by simp only [move, hst, if_neg hc]
-        rw [eq]; exact ⟨ho, hl, hb, he⟩
+        rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | owned b e =>
       have eq : (move t s a (.decline n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a (.decline n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a (.decline n)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
   | renew =>
     cases hst : s.status with
     | owned b e =>
@@ -366,89 +490,105 @@ theorem move_inv (t : Timing) (s : State) (a : Agent) (m : Move) (h : Inv t s)
           simp only [move, hst, if_pos hc]
         rw [eq]
         have h0 := owners_of_owned s b e ho hst
-        refine ⟨?_, ?_, hb, ?_⟩
+        refine ⟨?_, ?_, hb, ?_, hq.1, ?_⟩
         · show s.owners = [a]
           rw [h0, hba]
         · show s.now < s.now + t.lease ∧ s.now + t.lease ≤ s.now + t.lease
           exact ⟨Nat.lt_add_of_pos_right (lease_pos t), Nat.le_refl _⟩
         · intro hx
           cases hx
+        · intro x hx
+          have : a = x := by
+            simp [holder] at hx
+            exact hx
+          rw [← this]
+          exact hq.2 a hh
       · have eq : (move t s a .renew).1 = s := by simp only [move, hst, if_neg hc]
-        rw [eq]; exact ⟨ho, hl, hb, he⟩
+        rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | offered b k e =>
       have eq : (move t s a .renew).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a .renew).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a .renew).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
   | release =>
     cases hst : s.status with
     | owned b e =>
       have eq : (move t s a .release).1 = advance t s := by simp [move, hst]
       rw [eq]
-      exact advance_inv t s hb
+      exact advance_inv t s hb hq.1
     | offered b k e =>
       have eq : (move t s a .release).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a .release).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a .release).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
   | finish =>
     cases hst : s.status with
     | owned b e =>
       have eq : (move t s a .finish).1 = { s with status := .done, owners := [] } := by
         simp [move, hst]
       rw [eq]
-      refine ⟨rfl, trivial, hb, ?_⟩
-      intro hx
-      cases hx
+      refine ⟨rfl, trivial, hb, ?_, hq.1, ?_⟩
+      · intro hx
+        cases hx
+      · intro x hx
+        simp [holder] at hx
     | offered b k e =>
       have eq : (move t s a .finish).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a .finish).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a .finish).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
   | nominate to =>
     cases hst : s.status with
     | owned b e =>
       by_cases hc : to ≠ a ∧ s.hops < MAX_HOPS ∧ s.handedBy ≠ some to
       · have eq : (move t s a (.nominate to)).1 =
             { s with status := .offered to s.offers (s.now + t.offer), offers := s.offers + 1,
-                     hops := s.hops + 1, handedBy := some a, owners := [] } := by
+                     hops := s.hops + 1, handedBy := some a, owners := [],
+                     queue := s.queue.erase to } := by
           simp only [move, hst, if_pos hc]
         rw [eq]
         obtain ⟨hsum, _⟩ := hb
         have hlt := hc.2.1
-        refine ⟨rfl, ?_, ⟨?_, ?_⟩, ?_⟩
+        have hlen : (s.queue.erase to).length ≤ s.queue.length := List.length_erase_le to s.queue
+        refine ⟨rfl, ?_, ⟨?_, ?_⟩, ?_, hq.1.erase to, ?_⟩
         · show s.offers < s.offers + 1 ∧ s.now < s.now + t.offer ∧ s.now + t.offer ≤ s.now + t.offer
           exact ⟨Nat.lt_succ_self _, Nat.lt_add_of_pos_right (offer_pos t), Nat.le_refl _⟩
-        · show s.offers + 1 + s.queue.length + (MAX_HOPS - (s.hops + 1)) = s.total
+        · show s.offers + 1 + (s.queue.erase to).length + (MAX_HOPS - (s.hops + 1)) ≤ s.total
           omega
         · show s.hops + 1 ≤ MAX_HOPS
           omega
         · intro hx
           cases hx
+        · intro x hx
+          have : to = x := by
+            simp [holder] at hx
+            exact hx
+          rw [← this]
+          exact hq.1.not_mem_erase
       · have eq : (move t s a (.nominate to)).1 = s := by
           simp only [move, hst, if_neg hc]
-        rw [eq]; exact ⟨ho, hl, hb, he⟩
+        rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | offered b k e =>
       have eq : (move t s a (.nominate to)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | escalated =>
       have eq : (move t s a (.nominate to)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
     | done =>
       have eq : (move t s a (.nominate to)).1 = s := by simp [move, hst]
-      rw [eq]; exact ⟨ho, hl, hb, he⟩
+      rw [eq]; exact ⟨ho, hl, hb, he, hq⟩
 
 /-- A send by an agent that does not hold a standing offer or lease leaves the thread
 unchanged. -/
@@ -522,10 +662,12 @@ theorem send_inv (t : Timing) (s : State) (a : Agent) (asked : Bool) (h : Inv t 
 
 theorem tick_inv (t : Timing) (s : State) (k : Nat) (h : Inv t s) :
     Inv t (step t s (.tick k)).1 := by
-  obtain ⟨ho, hl, hb, he⟩ := h
+  obtain ⟨ho, hl, hb, he, hq⟩ := h
   have hb' : Bound { s with now := s.now + k } := hb
   have ho' : OwnersOk { s with now := s.now + k } := ho
   have he' : EscOk { s with now := s.now + k } := he
+  have hq' : QueueOk { s with now := s.now + k } := hq
+  have hn' : ({ s with now := s.now + k } : State).queue.Nodup := hq.1
   cases hst : s.status with
   | offered b n e =>
     obtain ⟨h1, h2, h3⟩ := live_of_offered t s b n e hl hst
@@ -533,11 +675,11 @@ theorem tick_inv (t : Timing) (s : State) (k : Nat) (h : Inv t s) :
     · have eq : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
         simp only [step, expire, hst, if_pos hc]
       rw [eq]
-      exact advance_inv t _ hb'
+      exact advance_inv t _ hb' hn'
     · have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
         simp only [step, expire, hst, if_neg hc]
       rw [eq]
-      refine ⟨ho', ?_, hb', he'⟩
+      refine ⟨ho', ?_, hb', he', hq'⟩
       unfold Live
       rw [hst]
       show n < s.offers ∧ s.now + k < e ∧ e ≤ s.now + k + t.offer
@@ -548,11 +690,11 @@ theorem tick_inv (t : Timing) (s : State) (k : Nat) (h : Inv t s) :
     · have eq : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
         simp only [step, expire, hst, if_pos hc]
       rw [eq]
-      exact advance_inv t _ hb'
+      exact advance_inv t _ hb' hn'
     · have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
         simp only [step, expire, hst, if_neg hc]
       rw [eq]
-      refine ⟨ho', ?_, hb', he'⟩
+      refine ⟨ho', ?_, hb', he', hq'⟩
       unfold Live
       rw [hst]
       show s.now + k < e ∧ e ≤ s.now + k + t.lease
@@ -561,7 +703,7 @@ theorem tick_inv (t : Timing) (s : State) (k : Nat) (h : Inv t s) :
     have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
       simp [step, expire, hst]
     rw [eq]
-    refine ⟨ho', ?_, hb', he'⟩
+    refine ⟨ho', ?_, hb', he', hq'⟩
     unfold Live
     rw [hst]
     exact trivial
@@ -569,7 +711,7 @@ theorem tick_inv (t : Timing) (s : State) (k : Nat) (h : Inv t s) :
     have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
       simp [step, expire, hst]
     rw [eq]
-    refine ⟨ho', ?_, hb', he'⟩
+    refine ⟨ho', ?_, hb', he', hq'⟩
     unfold Live
     rw [hst]
     exact trivial
@@ -599,6 +741,12 @@ theorem reachable_inv (t : Timing) (q : List Agent) (s : State) (h : Reachable t
   induction h with
   | init => exact init_inv t q
   | step s act _ ih => exact step_preserves t s act ih
+
+/-- In every reachable state the holder is not in the queue and the queue has no
+duplicates. -/
+theorem holder_not_queued (t : Timing) (q : List Agent) (s : State) (h : Reachable t q s) :
+    s.queue.Nodup ∧ ∀ a, holder s = some a → a ∉ s.queue :=
+  (reachable_inv t q s h).2.2.2.2
 
 /-! ## Exactly one owner -/
 
@@ -760,14 +908,13 @@ theorem send_accepts (t : Timing) (q : List Agent) (s : State) (hr : Reachable t
   · rw [hs]
     simp [move, hst, hlt, h0]
 
-/-- If the offer's expiry lands first, a late send by the old offered agent does not revive
-that offer. When the thread is no longer held by that agent, an unasked send is refused
-and an asked send leaves the thread unchanged, so the late send does not make the agent
-owner. -/
+/-- If the offer's expiry lands first, the old offered agent is no longer the holder, and a
+late send by that agent does not revive the offer: an unasked send is refused and an asked
+send leaves the thread unchanged, so the late send does not make the agent owner. -/
 theorem send_after_expiry_refused (t : Timing) (q : List Agent) (s : State)
     (hr : Reachable t q s) (a : Agent) (n e k : Nat)
-    (hst : s.status = .offered a n e) (hk : e ≤ s.now + k)
-    (hlate : holder (step t s (.tick k)).1 ≠ some a) :
+    (hst : s.status = .offered a n e) (hk : e ≤ s.now + k) :
+    holder (step t s (.tick k)).1 ≠ some a ∧
     (step t (step t s (.tick k)).1 (.send a false)).2 = .refused ∧
     (step t (step t s (.tick k)).1 (.send a false)).1 = (step t s (.tick k)).1 ∧
     (step t (step t s (.tick k)).1 (.send a true)).1 = (step t s (.tick k)).1 ∧
@@ -777,19 +924,29 @@ theorem send_after_expiry_refused (t : Timing) (q : List Agent) (s : State)
   have hi := reachable_inv t q s hr
   obtain ⟨_, hlt, _⟩ := live_of_offered t s a n e hi.2.1 hst
   have h0 := owners_of_offered s a n e hi.1 hst
+  have hna : a ∉ s.queue := (holder_not_queued t q s hr).2 a (by simp [holder, hst])
+  have e1 : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
+    simp [step, expire, hst, hk]
+  have hlate : holder (step t s (.tick k)).1 ≠ some a := by
+    rw [e1]
+    cases hq : s.queue with
+    | nil =>
+      simp [advance, hq, holder]
+    | cons x rest =>
+      simp [advance, hq, holder]
+      intro hx
+      exact hna (by rw [hq, hx]; exact List.mem_cons_self _ _)
   have hg := send_gate t (step t s (.tick k)).1 a hlate
   have hasked : (step t (step t s (.tick k)).1 (.send a true)).1 =
       (step t s (.tick k)).1 := by
     simp only [step]
     exact send_not_holder t _ a true hlate
-  refine ⟨?_, ?_, hasked, ?_, ?_, ?_⟩
+  refine ⟨hlate, ?_, ?_, hasked, ?_, ?_, ?_⟩
   · rw [hg]
   · rw [hg]
   · rw [hg]
     intro hx
     -- after expiry the thread is offered or escalated, never owned by `a` from this send
-    have e1 : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
-      simp [step, expire, hst, hk]
     rw [e1] at hx
     cases hq : s.queue with
     | nil =>

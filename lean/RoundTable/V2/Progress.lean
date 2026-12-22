@@ -152,22 +152,210 @@ theorem step_now (t : Timing) (s : State) (act : Action) : s.now ≤ (step t s a
     exact Nat.le_add_right _ _
 
 theorem reachable_total (t : Timing) (q : List Agent) (s : State) (h : Reachable t q s) :
-    s.total = q.length + MAX_HOPS := by
+    s.total = q.eraseDups.length + MAX_HOPS := by
   induction h with
   | init =>
-    show (advance t (State.start q)).total = q.length + MAX_HOPS
+    show (advance t (State.start q)).total = q.eraseDups.length + MAX_HOPS
     rw [advance_total]
     rfl
   | step s act _ ih => rw [step_total, ih]
 
 /-- A bound on offers: a thread with a line of `q` agents makes at most
-`q.length + MAX_HOPS` offers, whatever happens. -/
+`q.length + MAX_HOPS` offers, whatever happens. The stored line is the deduped one, whose
+length is at most `q.length`. -/
 theorem offers_bounded (t : Timing) (q : List Agent) (s : State) (h : Reachable t q s) :
     s.offers ≤ q.length + MAX_HOPS := by
   have hb := (reachable_inv t q s h).2.2.1
-  rw [← reachable_total t q s h]
+  have ht := reachable_total t q s h
+  have hle := eraseDups_length_le q
   obtain ⟨hsum, _⟩ := hb
   omega
+
+theorem advance_measure_le (t : Timing) (s : State) :
+    measure (advance t s) ≤ measure s := by
+  cases hq : s.queue with
+  | nil =>
+    simp [advance, measure, hq]
+  | cons a rest =>
+    simp [advance, measure, hq]
+
+theorem advance_measure_lt (t : Timing) (s : State) (hne : s.queue ≠ []) :
+    measure (advance t s) < measure s := by
+  cases hq : s.queue with
+  | nil => exact (hne hq).elim
+  | cons a rest =>
+    simp [advance, measure, hq]
+
+theorem advance_offers_queue (t : Timing) (s : State)
+    (h : s.offers < (advance t s).offers) : s.queue ≠ [] := by
+  cases hq : s.queue with
+  | nil => simp [advance, hq] at h
+  | cons a rest => exact List.cons_ne_nil _ _
+
+theorem move_measure (t : Timing) (s : State) (a : Agent) (m : Move) :
+    measure (move t s a m).1 ≤ measure s ∧
+      (s.offers < (move t s a m).1.offers → measure (move t s a m).1 < measure s) := by
+  cases m with
+  | accept n =>
+    cases hst : s.status with
+    | offered b k e =>
+      by_cases hc : k = n ∧ s.now < e
+      · simp [move, hst, hc, measure]
+      · simp [move, hst, hc]
+    | owned b e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+  | decline n =>
+    cases hst : s.status with
+    | offered b k e =>
+      by_cases hc : k = n
+      · have eq : (move t s a (.decline n)).1 = advance t s := by simp [move, hst, hc]
+        rw [eq]
+        refine ⟨advance_measure_le t s, ?_⟩
+        intro hlt
+        exact advance_measure_lt t s (advance_offers_queue t s hlt)
+      · simp [move, hst, hc]
+    | owned b e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+  | renew =>
+    cases hst : s.status with
+    | owned b e =>
+      by_cases hc : s.now < e
+      · simp [move, hst, hc, measure]
+      · simp [move, hst, hc]
+    | offered b k e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+  | release =>
+    cases hst : s.status with
+    | owned b e =>
+      have eq : (move t s a .release).1 = advance t s := by simp [move, hst]
+      rw [eq]
+      refine ⟨advance_measure_le t s, ?_⟩
+      intro hlt
+      exact advance_measure_lt t s (advance_offers_queue t s hlt)
+    | offered b k e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+  | finish =>
+    cases hst : s.status with
+    | owned b e => simp [move, hst, measure]
+    | offered b k e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+  | nominate to =>
+    cases hst : s.status with
+    | owned b e =>
+      by_cases hc : to ≠ a ∧ s.hops < MAX_HOPS ∧ s.handedBy ≠ some to
+      · have eq : (move t s a (.nominate to)).1 =
+            { s with status := .offered to s.offers (s.now + t.offer), offers := s.offers + 1,
+                     hops := s.hops + 1, handedBy := some a, owners := [],
+                     queue := s.queue.erase to } := by
+          simp [move, hst, hc]
+        rw [eq]
+        have hlen : (s.queue.erase to).length ≤ s.queue.length := List.length_erase_le to s.queue
+        have hlt := hc.2.1
+        unfold measure
+        constructor
+        · show (s.queue.erase to).length + (MAX_HOPS - (s.hops + 1)) ≤
+              s.queue.length + (MAX_HOPS - s.hops)
+          omega
+        · intro _
+          show (s.queue.erase to).length + (MAX_HOPS - (s.hops + 1)) <
+              s.queue.length + (MAX_HOPS - s.hops)
+          omega
+      · simp [move, hst, hc]
+    | offered b k e => simp [move, hst]
+    | escalated => simp [move, hst]
+    | done => simp [move, hst]
+
+theorem send_measure (t : Timing) (s : State) (a : Agent) (asked : Bool) :
+    measure (send t s a asked).1 ≤ measure s ∧
+      (s.offers < (send t s a asked).1.offers → measure (send t s a asked).1 < measure s) := by
+  cases hst : s.status with
+  | offered b n e =>
+    by_cases hc : b = a ∧ s.now < e
+    · have eq : (send t s a asked).1 = (move t s a (.accept n)).1 := by simp [send, hst, hc]
+      rw [eq]
+      exact move_measure t s a (.accept n)
+    · have eq : (send t s a asked).1 = s := by
+        simp [send, hst, hc]
+        split <;> rfl
+      rw [eq]
+      exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | owned b e =>
+    by_cases hc : b = a ∧ s.now < e
+    · have eq : (send t s a asked).1 = (move t s a .renew).1 := by simp [send, hst, hc]
+      rw [eq]
+      exact move_measure t s a .renew
+    · have eq : (send t s a asked).1 = s := by
+        simp [send, hst, hc]
+        split <;> rfl
+      rw [eq]
+      exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | escalated =>
+    have eq : (send t s a asked).1 = s := by
+      simp [send, hst]
+      split <;> rfl
+    rw [eq]
+    exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | done =>
+    have eq : (send t s a asked).1 = s := by
+      simp [send, hst]
+      split <;> rfl
+    rw [eq]
+    exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+
+theorem tick_measure (t : Timing) (s : State) (k : Nat) :
+    measure (step t s (.tick k)).1 ≤ measure s ∧
+      (s.offers < (step t s (.tick k)).1.offers →
+        measure (step t s (.tick k)).1 < measure s) := by
+  cases hst : s.status with
+  | offered b n e =>
+    by_cases hc : e ≤ s.now + k
+    · have eq : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
+        simp [step, expire, hst, hc]
+      rw [eq]
+      have hm : measure { s with now := s.now + k } = measure s := rfl
+      refine ⟨?_, ?_⟩
+      · exact Nat.le_trans (advance_measure_le t _) (Nat.le_of_eq hm)
+      · intro hlt
+        have hq : ({ s with now := s.now + k } : State).queue ≠ [] :=
+          advance_offers_queue t _ hlt
+        have := advance_measure_lt t { s with now := s.now + k } hq
+        omega
+    · have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
+        simp [step, expire, hst, hc]
+      rw [eq]
+      exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | owned b e =>
+    by_cases hc : e ≤ s.now + k
+    · have eq : (step t s (.tick k)).1 = advance t { s with now := s.now + k } := by
+        simp [step, expire, hst, hc]
+      rw [eq]
+      have hm : measure { s with now := s.now + k } = measure s := rfl
+      refine ⟨?_, ?_⟩
+      · exact Nat.le_trans (advance_measure_le t _) (Nat.le_of_eq hm)
+      · intro hlt
+        have hq : ({ s with now := s.now + k } : State).queue ≠ [] :=
+          advance_offers_queue t _ hlt
+        have := advance_measure_lt t { s with now := s.now + k } hq
+        omega
+    · have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
+        simp [step, expire, hst, hc]
+      rw [eq]
+      exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | escalated =>
+    have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
+      simp [step, expire, hst]
+    rw [eq]
+    exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
+  | done =>
+    have eq : (step t s (.tick k)).1 = { s with now := s.now + k } := by
+      simp [step, expire, hst]
+    rw [eq]
+    exact ⟨Nat.le_refl _, fun h => (Nat.lt_irrefl _ h).elim⟩
 
 /-- No step raises the measure, and every step that makes an offer lowers it: offers
 cannot cycle forever. -/
@@ -175,17 +363,20 @@ theorem measure_decreases (t : Timing) (q : List Agent) (s : State) (h : Reachab
     (act : Action) :
     measure (step t s act).1 ≤ measure s ∧
       (s.offers < (step t s act).1.offers → measure (step t s act).1 < measure s) := by
-  have hb := (reachable_inv t q s h).2.2.1
-  have hb' := (reachable_inv t q _ (.step s act h)).2.2.1
-  have ht := step_total t s act
-  have ho := step_offers t s act
-  obtain ⟨hsum, _⟩ := hb
-  obtain ⟨hsum', _⟩ := hb'
-  unfold measure
-  constructor
-  · omega
-  · intro _
-    omega
+  have _ := reachable_inv t q s h
+  cases act with
+  | agent a m =>
+    by_cases hh : holder s = some a
+    · have eq : (step t s (.agent a m)).1 = (move t s a m).1 := by simp only [step, if_pos hh]
+      rw [eq]
+      exact move_measure t s a m
+    · have eq : (step t s (.agent a m)).1 = s := by simp only [step, if_neg hh]
+      rw [eq]
+      exact ⟨Nat.le_refl _, fun hlt => (Nat.lt_irrefl _ hlt).elim⟩
+  | send a asked =>
+    exact send_measure t s a asked
+  | tick k =>
+    exact tick_measure t s k
 
 /-! ## Escalation to a person -/
 
@@ -248,7 +439,9 @@ theorem escalates_when_all_pass (t : Timing) :
 theorem first_offer_to_v1_leader (t : Timing) (mentions : List Agent) (sender : Agent)
     (rest : List Agent) :
     (State.init t (line mentions sender rest)).status =
-      .offered (firstLeader mentions sender) 0 (0 + t.offer) := rfl
+      .offered (firstLeader mentions sender) 0 (0 + t.offer) := by
+  obtain ⟨tail, ht⟩ := eraseDups_cons (firstLeader mentions sender) rest
+  simp [State.init, State.start, line, advance, ht]
 
 /-! ## A crashed holder cannot block a thread -/
 
