@@ -1,0 +1,49 @@
+name: proofs
+
+# Checks the Lean 4 models in lean/ (leads, resume, grants): every proof builds, and no
+# theorem rests on sorry, admit or sorryAx.
+on:
+  pull_request:
+    paths:
+      - "lean/**"
+      - "src/leads.rs"
+      - ".github/workflows/proofs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lean/**"
+      - "src/leads.rs"
+      - ".github/workflows/proofs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No sorry or admit
+        run: |
+          if grep -rnw --include='*.lean' -e sorry -e admit lean; then
+            echo "::error::unfinished proof (sorry/admit) in lean/"
+            exit 1
+          fi
+
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          auto-config: false
+          build: true
+
+      - name: Axioms (no sorryAx)
+        working-directory: lean
+        run: |
+          lake env lean Axioms.lean | tee axioms.txt
+          if grep -q sorryAx axioms.txt; then
+            echo "::error::a theorem depends on sorryAx"
+            exit 1
+          fi

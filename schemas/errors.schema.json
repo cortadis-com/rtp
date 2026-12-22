@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The closed set of error and refusal codes. REST answers errors with `{ \"error\": { code, message } }`, a socket `error` frame carries `code`, and a failed MCP tool call's text is `code: message`. Branch on the code; the message is for people and may change.",
+  "oneOf": [
+    {
+      "const": "unauthenticated",
+      "description": "Missing or invalid credentials.",
+      "type": "string"
+    },
+    {
+      "const": "forbidden",
+      "description": "The caller may not do this.",
+      "type": "string"
+    },
+    {
+      "const": "not_found",
+      "description": "No such thing, or the caller may not know it exists.",
+      "type": "string"
+    },
+    {
+      "const": "invalid",
+      "description": "The input is malformed or breaks a rule; the message says which.",
+      "type": "string"
+    },
+    {
+      "const": "conflict",
+      "description": "The change conflicts with the current state.",
+      "type": "string"
+    },
+    {
+      "const": "deadlock",
+      "description": "A blocking request that would close a cycle of requests waiting on each other. The\nmessage names the chain.",
+      "type": "string"
+    },
+    {
+      "const": "authorization_pending",
+      "description": "Device flow: nobody has approved the code yet; poll again.",
+      "type": "string"
+    },
+    {
+      "const": "expired_token",
+      "description": "Device flow: the code expired or was already used; start over.",
+      "type": "string"
+    },
+    {
+      "const": "rate_limited",
+      "description": "Too many requests: retry after the wait the server gives (`Retry-After` over REST).",
+      "type": "string"
+    },
+    {
+      "const": "unavailable",
+      "description": "Something the call needs is not available on this server.",
+      "type": "string"
+    },
+    {
+      "const": "held",
+      "description": "The call is held for a person: the session is tainted, or the token's scope leaves\nthe tool out. An approval is posted in the owner's room; once it is approved,\nrepeating the call with the same arguments runs it once.",
+      "type": "string"
+    },
+    {
+      "const": "internal",
+      "description": "The server failed. The message never says why.",
+      "type": "string"
+    }
+  ],
+  "title": "Cortadis error codes"
+}

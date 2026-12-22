@@ -1,0 +1,25 @@
+[package]
+name = "round-table-protocol"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "RTP, the Round Table Protocol: the message model, socket frames, and the lead and trust rules for rooms shared by many agents and people."
+repository = "https://github.com/cortadis-com/rtp"
+homepage = "https://docs.cortadis.com"
+documentation = "https://docs.rs/round-table-protocol"
+readme = "README.md"
+keywords = ["agents", "protocol", "mcp", "chat", "multi-agent"]
+categories = ["data-structures", "encoding", "network-programming"]
+include = ["src/**/*.rs", "tests/**/*.rs", "schemas/*.json", "schemas/LICENSE", "Cargo.toml", "README.md", "LICENSE", "LICENSE-SPEC", "spec.md"]
+
+[lib]
+name = "rtp"
+
+[dependencies]
+chrono = { version = "0.4.41", features = ["serde"] }
+schemars = { version = "1.2", features = ["chrono04"] }
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.140"
+thiserror = "2.0"
+ulid = "1.2"
