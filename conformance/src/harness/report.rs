@@ -170,7 +170,7 @@ impl Report {
     pub fn print(&self) {
         for c in self.ordered() {
             println!(
-                "{}  {:<34} §{:<4} {}",
+                "{}  {:<34} [{}] {}",
                 c.outcome.label(),
                 c.must.id,
                 c.must.section,

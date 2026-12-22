@@ -1,7 +1,8 @@
 name: proofs
 
-# Checks the Lean 4 models in lean/ (leads, resume, grants): every proof builds, and no
-# theorem rests on sorry, admit or sorryAx.
+# Checks the Lean 4 models in lean/: v1 (leads, resume, grants) and the v2 design model
+# (RoundTable/V2: offers, leases, escalation). Every proof builds, and no theorem rests on
+# sorry, admit or sorryAx.
 on:
   pull_request:
     paths:

@@ -63,7 +63,7 @@ fn parse() -> Result<Option<Args>, String> {
             "--json" => json = true,
             "--list" => {
                 for m in MUSTS {
-                    println!("{:<34} §{:<4} {}", m.id, m.section, m.text);
+                    println!("{:<34} [{}] {}", m.id, m.section, m.text);
                 }
                 return Ok(None);
             }
