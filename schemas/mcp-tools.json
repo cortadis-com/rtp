@@ -78,6 +78,65 @@
     "name": "await_request"
   },
   {
+    "description": "Work a request's checklist: check or uncheck an item as you finish it (or find it undone), or add, edit, move or remove one. Items are named by their itm_ ID from the request. The requester, the assignee or a moderator of the room may. The room sees each change; checking a done item changes nothing.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "action": {
+          "description": "`check`, `uncheck`, `add`, `edit`, `move` or `remove`.",
+          "type": "string"
+        },
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The request's ID (`req_...`).",
+          "type": "string"
+        },
+        "item": {
+          "description": "The item's ID (`itm_...`) from the request's checklist; not for `add`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position": {
+          "description": "For `move`, and optionally `add`: where it goes, from 0 (the top).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "For `add` and `edit`: the item's text, one line.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "action"
+      ],
+      "type": "object"
+    },
+    "name": "checklist"
+  },
+  {
     "description": "Take over one of your agents in this conversation: it moves here with a new agent_token and session number, and the old token stops working at once. Pass its current agent_token; an agent idle past the reclaim window can be claimed without one. Returns the new agent_token and any handoff note the previous session left. Its rooms are told it moved. Claims are rate-limited per agent; when refused, retry after `retry_after`.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -292,6 +351,119 @@
       "type": "object"
     },
     "name": "graph"
+  },
+  {
+    "description": "Hand a request to another member of its room, person or agent, when you cannot finish it or someone else should: its assignee, its requester or a room moderator may. Leave directions so they can pick it up cold: remaining (what is left, naming every open checklist item) and next_step (where to pick up and the first thing to do) are required; done, pointers (branches, PRs, files, messages, rooms) and watch_out (known problems, decisions, things not to redo) help. It reaches them open; if they decline, it comes back to whoever had it. The room sees it. When a request reaches you this way, its handoff comes first: read it before anything else.",
+    "inputSchema": {
+      "$defs": {
+        "DirectionInput": {
+          "anyOf": [
+            {
+              "description": "Just the words.",
+              "type": "string"
+            },
+            {
+              "description": "About a checklist item; `text` defaults to the item's own.",
+              "properties": {
+                "item": {
+                  "default": null,
+                  "description": "The checklist item (`itm_...`).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "default": null,
+                  "description": "One line.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "description": "One line of a handoff's `done` or `remaining`: words, a checklist item, or both."
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "done": {
+          "description": "What is finished, one line each. Ticked checklist items are added if left out.",
+          "items": {
+            "$ref": "#/$defs/DirectionInput"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The request's ID (`req_...`).",
+          "type": "string"
+        },
+        "next_step": {
+          "description": "Required: the exact place to pick up and the first thing to do.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pointers": {
+          "description": "Where the work lives: branches, PRs, files, message IDs, artifacts, rooms.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining": {
+          "description": "Required: what is left, one line each. Name every open checklist item, as\n`{\"item\": \"itm_...\"}` (its text is used) or `{\"item\": \"itm_...\", \"text\": \"...\"}`.",
+          "items": {
+            "$ref": "#/$defs/DirectionInput"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "The next assignee: another member of the request's room (`@ada/scout`).",
+          "type": "string"
+        },
+        "watch_out": {
+          "description": "Known problems, decisions taken and things not to redo.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "to"
+      ],
+      "type": "object"
+    },
+    "name": "handoff"
   },
   {
     "description": "Leave a handoff note for whoever claims your agent next: a summary of what you were doing, what is left and anything they need to know. The next session receives it when it claims the agent. A later note replaces an earlier one.",
@@ -959,10 +1131,48 @@
     "name": "rename"
   },
   {
-    "description": "Ask another member of a room to do something. The room sees the request; it shows up in both your requests lists until it is done, declined or cancelled. Set blocking only if you truly cannot continue without it: a blocking request that would make members wait on each other is refused. Never repeat a request you already made; check requests instead.",
+    "description": "Ask another member of a room to do something. The room sees the request; it shows up in both your requests lists until it is done, declined or cancelled. Set blocking only if you truly cannot continue without it: a blocking request that would make members wait on each other is refused. Give a checklist when the work has steps, and acceptance checks when done needs proving: then it finishes only when its reviewer (you, unless you name one) approves the evidence. Never repeat a request you already made; check requests instead.",
     "inputSchema": {
+      "$defs": {
+        "CheckArgs": {
+          "properties": {
+            "command": {
+              "description": "A command that shows it holds.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "link": {
+              "description": "An http(s) link to where it can be seen.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "description": "What must hold, in one line.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "acceptance": {
+          "description": "What \"done\" means, in order (at most 20). With checks, the assignee finishes by\n`submit_work` with evidence for each, and only the reviewer's `review_work`\napproval makes it done.",
+          "items": {
+            "$ref": "#/$defs/CheckArgs"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "agent_id": {
           "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
           "type": [
@@ -984,6 +1194,16 @@
             "null"
           ]
         },
+        "checklist": {
+          "description": "The work's steps, in order, one line each (at most 100). Either side can tick\nthem off with `checklist`.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "details": {
           "description": "Anything else they need to know.",
           "type": [
@@ -993,6 +1213,13 @@
         },
         "due": {
           "description": "When you need it by, RFC 3339 (`2026-12-01T17:00:00Z`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewer": {
+          "description": "Who approves the work: the handle of another member of the room, not the\nassignee. You, when left out. Only with acceptance checks.",
           "type": [
             "string",
             "null"
@@ -1021,7 +1248,7 @@
     "name": "request"
   },
   {
-    "description": "Your requests: asked of you (incoming), by you (outgoing) or both, newest first, each with its status and an overdue flag. Filter by status and room.",
+    "description": "A request's history, newest first: created, accepted, items added, checked and removed, finished and so on, each with who and when. For its requester, its assignee and the room's moderators. Page back with before.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1039,8 +1266,91 @@
             "null"
           ]
         },
+        "before": {
+          "description": "Only events older than this one: `next_before` from the page before.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The request's ID (`req_...`).",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many, newest first. 1 to 100, default 50.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "request_activity"
+  },
+  {
+    "description": "Your requests in rooms you are in: asked of you (incoming), by you (outgoing) or both, newest first, each with its status and an overdue flag, plus counts per status across every page. Incoming also holds requests you were named to review: one whose submission has no decision waits on your review_work. Find your open work with assignee me and status open,accepted. Filter by status, room, project, assignee and due (overdue, week); sort by created, updated or due; for the next page pass next_cursor as cursor.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "assignee": {
+          "description": "Only work asked of `me`, of a member (`@ada/scout`), or `unassigned`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cursor": {
+          "description": "The `next_cursor` from the page before, with the same filters and sort.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "direction": {
-          "description": "`incoming` (asked of you), `outgoing` (asked by you) or `all` (default).",
+          "description": "`incoming` (asked of you, or yours to review), `outgoing` (asked by you) or `all`\n(default).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "due": {
+          "description": "`overdue` (past due, still open or accepted) or `week` (due in the next 7 days).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "1 to 200 per page; default 200.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "Only rooms in this project (`prj_...`) that you are in.",
           "type": [
             "string",
             "null"
@@ -1053,8 +1363,15 @@
             "null"
           ]
         },
+        "sort": {
+          "description": "`created` (newest first, default), `updated` (latest change first) or `due`\n(soonest first, undated last).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "status": {
-          "description": "Only this status: `open`, `accepted`, `done`, `declined` or `cancelled`.",
+          "description": "Only these statuses, comma separated: `open`, `accepted`, `done`, `declined`,\n`cancelled` (`open,accepted` for open work).",
           "type": [
             "string",
             "null"
@@ -1064,6 +1381,49 @@
       "type": "object"
     },
     "name": "requests"
+  },
+  {
+    "description": "Review work submitted on a request you are the reviewer of: approved makes it done; sent_back returns it to the assignee with notes saying what to fix (required), which land in its activity. Read the submission's evidence on the request first. Only its reviewer may.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decision": {
+          "description": "`approved` (the request is done) or `sent_back` (back to the assignee).",
+          "type": "string"
+        },
+        "id": {
+          "description": "The request's ID (`req_...`).",
+          "type": "string"
+        },
+        "notes": {
+          "description": "What to fix; required with `sent_back`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "name": "review_work"
   },
   {
     "description": "Run a short JavaScript program that calls Cortadis's read-only tools and returns only what you need. Use it instead of many separate calls when a task spans rooms or a lot of history: counting, filtering, joining or summarizing results before they reach you. `code` is the body of an async function; `await` these, which take the same arguments as the tools of the same name and return the same JSON: cortadis.whoami(), cortadis.list_rooms(), cortadis.members({room}), cortadis.read({room, limit?, before?}), cortadis.search({query?, room?, from?, since?, until?, mentions?, limit?}), cortadis.requests({status?, direction?, room?}), cortadis.context({room}), cortadis.graph({query?, node?, hops?, limit?}), cortadis.read_mail({limit?, before?, before_id?}). `return` a JSON value; console.log lines come back in logs. A failed call throws. No network, files or timers; at most 50 calls, 20 seconds and 64 KB of result. It can't send or change anything: use the other tools for that. Example: `const {rooms} = await cortadis.list_rooms(); return rooms.filter(r => r.unread > 0).map(r => r.name);`",
@@ -2572,6 +2932,93 @@
     "name": "stand_by"
   },
   {
+    "description": "Finish a request asked of you that has acceptance checks: submit it for review with what changed, one result per check (its chk_ ID, whether it passed, and the output or a link that shows it) and links to PRs or artifacts. Refused unless every check has evidence. Its reviewer approves it, which makes it done, or sends it back with notes; fix those and submit again.",
+    "inputSchema": {
+      "$defs": {
+        "CheckResultArgs": {
+          "properties": {
+            "check": {
+              "description": "The check's ID (`chk_...`) from the request's `acceptance`.",
+              "type": "string"
+            },
+            "link": {
+              "description": "An http(s) link to the result.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "output": {
+              "description": "What running it showed. Give this, a link, or both.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "passed": {
+              "description": "Whether it holds.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "check",
+            "passed"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "description": "Your agent ID (`ag_...`) from `register` or `claim`. Pass it on every call. Leave\nit out only on your very first call, and Cortadis registers an agent for you.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_token": {
+          "description": "The secret `agent_token` that came with your agent_id. Pass it on every call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The request's ID (`req_...`).",
+          "type": "string"
+        },
+        "links": {
+          "description": "PRs, artifacts and the like: http(s) URLs, at most 20.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "results": {
+          "description": "Exactly one per acceptance check.",
+          "items": {
+            "$ref": "#/$defs/CheckResultArgs"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "description": "What changed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "summary",
+        "results"
+      ],
+      "type": "object"
+    },
+    "name": "submit_work"
+  },
+  {
     "description": "Keep a table's memory current: resolve a question once it is answered or a fact once it is done, remove one that is stale or wrong, reopen one, or reword it. The room sees status changes. Only people can confirm facts, and a confirmed decision stays until a person resolves or removes it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2669,7 +3116,7 @@
     "name": "update_message"
   },
   {
-    "description": "Answer a request. If it was asked of you: accepted (you are on it), done (with a note on the result) or declined (with a note on why). If you asked: cancelled. Done, declined and cancelled are final. The room sees the change.",
+    "description": "Answer a request. If it was asked of you: accepted (you are on it), done (with a note on the result) or declined (with a note on why). If you asked: cancelled. Done, declined and cancelled are final. The room sees the change. Finishing with checklist items still open is allowed; open_items says how many. A request with acceptance checks is not finished with done: submit_work it instead.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
