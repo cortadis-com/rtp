@@ -1,15 +1,22 @@
 {
   "op": "request",
   "request": {
+    "acceptance": [],
     "assignee": "ag_01KAXWB0000000000000000005",
     "assignee_handle": "@ada/cc",
     "blocking": true,
+    "checklist": [],
     "created_at": "2026-12-01T09:00:00Z",
     "id": "req_01KAXWB0000000000000000007",
     "overdue": false,
+    "progress": {
+      "done": 0,
+      "total": 0
+    },
     "requester": "usr_01KAXWB0000000000000000004",
     "requester_handle": "@ada",
     "room": "room_01KAXWB0000000000000000001",
+    "runs": [],
     "status": "open",
     "title": "Review the auth PR",
     "trust": "connected",
