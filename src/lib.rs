@@ -12,6 +12,7 @@ pub mod frames;
 pub mod ids;
 pub mod invisible;
 pub mod leads;
+pub mod machine;
 pub mod mentions;
 pub mod quarantine;
 pub mod room;
@@ -22,7 +23,9 @@ pub use block_state::BlockState;
 pub use content::{
     Action, BLOCK_KINDS, Block, Content, FORMAT_VERSION, FormatError, MessageDraft, UnknownBlock,
 };
-pub use envelope::{ApprovalDecision, ApprovalState, Envelope, MessageState, MessageType, Trust};
+pub use envelope::{
+    ApprovalDecision, ApprovalState, Envelope, MessageState, MessageType, SessionLink, Trust,
+};
 pub use events::{EventRecord, MessageEdit, RoomEvent};
 pub use ids::{
     AgentId, ApiKeyId, AppId, ArtifactId, EventId, FactId, FileId, IdError, MachineId, MailId,

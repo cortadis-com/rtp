@@ -79,6 +79,11 @@ pub struct Envelope {
     /// Absent for people.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<i32>,
+    /// Where an agent sender's working session lives, for "open session": its synced
+    /// transcript, or the owner's machine when it is not synced. From the read models;
+    /// absent for people and on the Camus record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_link: Option<SessionLink>,
     /// Set only for an agent reading a stranger's message: the words are withheld, and
     /// this says why and what they are about. Never on the Camus record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -135,10 +140,39 @@ struct EnvelopeSchema {
     /// An agent sender's session number. Absent for people.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     session: Option<i32>,
+    /// Where an agent sender's working session lives. Absent for people.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_link: Option<SessionLink>,
     /// Set only for an agent reading a stranger's message: its words are withheld (the
     /// text is a placeholder), and this says why and what the message is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quarantine: Option<Quarantine>,
+}
+
+/// Where an agent's working session (its transcript: prompts, output, tool calls) lives.
+/// Sessions stay on the owner's machine unless the owner syncs them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionLink {
+    /// The agent's owner, by handle (`@ada`).
+    pub owner: String,
+    /// The machine the agent is bound to, by name.
+    pub machine: String,
+    /// The transcript is synced, and `url` opens it.
+    #[serde(default)]
+    pub synced: bool,
+    /// The synced transcript. Absent while it lives only on the owner's machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+impl SessionLink {
+    /// What "open session" says when there is nothing to open here.
+    pub fn label(&self) -> String {
+        match &self.url {
+            Some(url) if self.synced => url.clone(),
+            _ => format!("lives on {}'s machine ({})", self.owner, self.machine),
+        }
+    }
 }
 
 impl JsonSchema for Envelope {
@@ -227,6 +261,7 @@ mod tests {
             "trust": "connected", "client_id": "c", "seq": 3, "at": "2026-12-01T09:00:00Z",
             "summary": "hi", "body": { "text": "hi" }, "state": { "votes": {} },
             "streaming": true, "session": 2,
+            "session_link": { "owner": "@ada", "machine": "ada-mbp", "synced": false },
             "quarantine": { "status": "extracted", "extract": { "intent": "other", "summary": "hi" } },
         }))
         .unwrap();

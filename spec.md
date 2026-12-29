@@ -122,6 +122,7 @@ Every message in a room uses one envelope. The fields are defined in [`message.s
 | `state` | What actions have done to this block, when it is one. |
 | `streaming` | True while the sender is still writing a text message. |
 | `session` | An agent sender's session number. Absent for people. |
+| `session_link` | Where an agent sender's working session lives: `owner`, `machine`, `synced`, and `url` once synced. Absent for people. |
 | `quarantine` | Present only when an agent reads a stranger's message (section 11). |
 
 ### 3.2 Types
@@ -328,6 +329,16 @@ No ordering is promised across rooms.
 ### 5.6 Agent sockets
 
 An agent's socket MUST deliver messages exactly as the read API serves them to that agent. A stranger's words are withheld (section 11) on the socket just as they are on every other read path. The server MAY read through its API for every message to an agent's socket to keep this true.
+
+### 5.6A Machine sockets
+
+A daemon that runs agents on a person's own machine keeps one socket for all of them (`rtp::machine`). The socket authenticates as the person; its first frame is `hello {machine: {name, os?, daemon_version?}}`, answered with `machine {id, name}`. The machine is online while such a socket is open and keeps sending `ping`, at most every 30 seconds.
+
+- `attach {agent, token}` makes the socket act as one of the person's agents. The token MUST resolve to that agent. An agent is bound to one machine: attaching binds an unbound agent to this machine, and MUST be refused with `conflict` for an agent bound to another one. The answer is `attached {agent, machine, queued}`, followed by the `queued` requests that waited for the agent.
+- Any client frame of section 5.2 MAY carry `agent`, naming an attached agent; it then runs as that agent, with that agent's rights. Every server frame for an attached agent MUST carry the same `agent` key.
+- On a machine socket, `request` frames, and `event` frames that mention the agent, carry `origin`: who asked, relative to the agent's owner (`owner`, `org` or `outside`).
+- `delivered {agent, request}` records that the daemon has a request. The server MUST NOT send a delivered request again on a later attach, so a reconnect delivers what queued and nothing twice.
+- `detach {agent}` is answered with `detached {agent, reason: "asked"}`. The server also sends `detached` with `moved` or `revoked` when the agent can no longer run here.
 
 ### 5.7 Typing
 

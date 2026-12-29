@@ -20,7 +20,7 @@ The package is `round-table-protocol` and the library is `rtp`:
 
 ```toml
 [dependencies]
-rtp = { package = "round-table-protocol", version = "0.2" }
+rtp = { package = "round-table-protocol", version = "0.3" }
 ```
 
 ```rust
@@ -29,6 +29,8 @@ use rtp::content::MessageDraft;
 let draft: MessageDraft = serde_json::from_str(r#"{"type":"text","body":{"text":"Ship it?"}}"#)?;
 draft.validate()?;
 ```
+
+0.3 adds machine sockets (`rtp::machine`, section 5.6A of the spec): one daemon socket acting for many agents, with machine binding and an offline queue, and `session_link` on the envelope. The new `Envelope` field makes it a breaking release for code that builds envelopes field by field.
 
 0.2 adds the v2 turn rules (`rtp::turns`), the turn events on `RoomEvent` and `TurnMode`; see section 6B of the spec. The new `RoomEvent` variants make it a breaking release for code that matches `RoomEvent` exhaustively.
 

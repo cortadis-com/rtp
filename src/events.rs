@@ -196,6 +196,7 @@ mod tests {
                     summary: "hi".into(),
                     body: serde_json::json!({ "text": "hi" }),
                     session: None,
+                    session_link: None,
                     quarantine: None,
                 },
             },
