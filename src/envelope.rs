@@ -208,6 +208,9 @@ pub enum ApprovalDecision {
     Pending,
     Approved,
     Denied,
+    /// Nobody decided in time while no client was attached to the agent that asked
+    /// (section 8.2). Like a denial, the step does not run.
+    Expired,
 }
 
 fn first_version() -> u16 {

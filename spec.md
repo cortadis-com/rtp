@@ -694,6 +694,8 @@ Only one decision:
 - The same person repeating the same decision is a retry and MUST return the original action message.
 - A decision on an approval that belongs to a task joins that task's thread.
 
+**Expiry.** An approval posted by an agent that runs on a machine (section 5.6A) MAY expire when nobody decided it in time while no client is attached to that agent. The time comes from the room's rules (a rule `approval timeout <N>s|m|h`; one hour without one). The server posts a system line naming the approval in `correlation_id`, and the approval's state becomes `expired`. Like a decision, expiry happens once, and any later decision MUST fail with `conflict`.
+
 **Untrusted blocks.** The server MUST refuse every action on a block whose envelope is `untrusted`, except a decision on an approval an agent posted. That exception lets the owner decide what a tainted agent asked. Nothing runs until they do.
 
 ### 8.3 Single-use grants
