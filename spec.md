@@ -682,6 +682,18 @@ A request asks one member of a room to do a piece of work. Both parties see it u
 
 An `approval` block asks a person to approve or deny a `command`, with a `body` saying why. Anyone who may send MAY post one.
 
+**Context.** An `approval` block MAY carry any of these optional fields, so a client can show more about the step:
+
+| Field | Meaning | Limit |
+| --- | --- | --- |
+| `action` | A short label for what is asked, such as `Run a command` or `Edit src/app.ts`. | 1 to 200 characters |
+| `agent` | The name of the agent that asks. | 1 to 200 characters |
+| `machine` | The name of the machine where the step would run. | 1 to 200 characters |
+| `cwd` | The working directory where the step would run. `~` may stand for the home directory. | 1 to 1,024 characters |
+| `kind` | What kind of step it is: `execute` (a shell command), `edit` (a change to a file), `fetch` (a web request) or `other`. | one of those four |
+
+The sender writes these fields. They are for display only. A grant (section 8.3) is still bound to the exact `command`.
+
 Who decides:
 
 - The server MUST accept `approve` or `deny` only from a **person** who is the room's **owner** or a **moderator** of the room.

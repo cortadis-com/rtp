@@ -1,5 +1,5 @@
 {
-  "count": 84,
+  "count": 85,
   "description": "RTP golden fixtures. Each file is one JSON value that MUST validate against `schema` and that a conforming implementation reads and writes back unchanged.",
   "fixtures": [
     {
@@ -139,6 +139,11 @@
     },
     {
       "path": "block/file.json",
+      "schema": "schemas/message.schema.json",
+      "type": "rtp::MessageDraft"
+    },
+    {
+      "path": "block/approval-context.json",
       "schema": "schemas/message.schema.json",
       "type": "rtp::MessageDraft"
     },
