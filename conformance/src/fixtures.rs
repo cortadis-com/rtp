@@ -423,7 +423,8 @@ fn samples() -> Vec<(String, Shape, Value)> {
         "id": REQUEST, "room": ROOM, "requester": PERSON, "requester_handle": "@ada", "assignee": AGENT,
         "assignee_handle": "@ada/cc", "title": "Review the auth PR", "blocking": true, "status": "open",
         "created_at": AT, "updated_at": AT, "overdue": false, "trust": "connected",
-        "checklist": [], "progress": { "done": 0, "total": 0 }, "runs": [], "acceptance": [] } }),
+        "checklist": [], "progress": { "done": 0, "total": 0 }, "runs": [], "acceptance": [],
+        "links": [], "cost": { "runs": 0, "seconds": 0, "tokens": 0, "unknown_runs": 0 } } }),
     );
     add(
         "socket/server/letter.json",

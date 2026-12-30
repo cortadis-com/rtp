@@ -1,5 +1,5 @@
 {
-  "count": 85,
+  "count": 87,
   "description": "RTP golden fixtures. Each file is one JSON value that MUST validate against `schema` and that a conforming implementation reads and writes back unchanged.",
   "fixtures": [
     {
@@ -363,6 +363,11 @@
       "type": "rtp_conformance::wire::ServerFrame"
     },
     {
+      "path": "socket/server/error-limit_reached.json",
+      "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
+      "type": "rtp_conformance::wire::ServerFrame"
+    },
+    {
       "path": "socket/server/error-internal.json",
       "schema": "schemas/socket.schema.json#/$defs/ServerFrame",
       "type": "rtp_conformance::wire::ServerFrame"
@@ -419,6 +424,11 @@
     },
     {
       "path": "error/held.json",
+      "schema": "schemas/errors.schema.json (as error.code)",
+      "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
+    },
+    {
+      "path": "error/limit_reached.json",
       "schema": "schemas/errors.schema.json (as error.code)",
       "type": "rtp_conformance::wire::ErrorBody (code: rtp::errors::Code)"
     },
