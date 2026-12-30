@@ -166,8 +166,16 @@ fn stems(prefix: &str) -> BTreeSet<String> {
 
 #[test]
 fn fixtures_cover_every_kind_op_and_code() {
-    let blocks: BTreeSet<String> = BLOCK_KINDS.iter().map(|s| s.to_string()).collect();
-    assert_eq!(stems("block/"), blocks, "one fixture per block kind");
+    let blocks: BTreeSet<String> = BLOCK_KINDS
+        .iter()
+        .chain(&["approval-context"])
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(
+        stems("block/"),
+        blocks,
+        "one fixture per block kind, plus an approval with context"
+    );
 
     let types: BTreeSet<String> = ["text", "event", "block", "action"]
         .map(String::from)

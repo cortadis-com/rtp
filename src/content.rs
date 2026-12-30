@@ -238,6 +238,30 @@ pub struct Approval {
     pub command: String,
     /// Why the agent wants to run it.
     pub body: String,
+    /// A short label for what is asked, such as `Run a command`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// The name of the agent that asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// The name of the machine where the step would run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
+    /// The working directory where the step would run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ApprovalKind>,
+}
+
+/// What kind of step an approval asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalKind {
+    Execute,
+    Edit,
+    Fetch,
+    Other,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1035,7 +1059,11 @@ impl Block {
             Block::Approval(b) => {
                 optional("body.task", &b.task, ID)?;
                 text("body.command", &b.command, usize::MAX)?;
-                text("body.body", &b.body, usize::MAX)
+                text("body.body", &b.body, usize::MAX)?;
+                optional("body.action", &b.action, SHORT)?;
+                optional("body.agent", &b.agent, SHORT)?;
+                optional("body.machine", &b.machine, SHORT)?;
+                optional("body.cwd", &b.cwd, 1_024)
             }
             Block::Terminal(b) => text("body.command", &b.command, usize::MAX),
             Block::Files(b) => {
@@ -1352,6 +1380,74 @@ impl Action {
             Action::PickSlot { slot_id } => format!("Picked {slot_id}"),
             Action::Check { item_id } => format!("Checked {item_id}"),
             Action::Uncheck { item_id } => format!("Unchecked {item_id}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn approval() -> Value {
+        json!({ "block": "approval", "task": "t_42", "command": "bun run db:migrate", "body": "Applies 2 migrations to staging" })
+    }
+
+    #[test]
+    fn approval_without_context_still_parses() {
+        let wire = approval();
+        let block: Block = serde_json::from_value(wire.clone()).unwrap();
+        block.validate().unwrap();
+        assert_eq!(serde_json::to_value(&block).unwrap(), wire);
+    }
+
+    #[test]
+    fn approval_context_round_trips() {
+        for (kind, name) in [
+            (ApprovalKind::Execute, "execute"),
+            (ApprovalKind::Edit, "edit"),
+            (ApprovalKind::Fetch, "fetch"),
+            (ApprovalKind::Other, "other"),
+        ] {
+            let mut wire = approval();
+            wire["action"] = json!("Run a command");
+            wire["agent"] = json!("cc");
+            wire["machine"] = json!("ada-mbp");
+            wire["cwd"] = json!("~/proj");
+            wire["kind"] = json!(name);
+            let block: Block = serde_json::from_value(wire.clone()).unwrap();
+            block.validate().unwrap();
+            assert!(matches!(&block, Block::Approval(a) if a.kind == Some(kind)));
+            assert_eq!(serde_json::to_value(&block).unwrap(), wire);
+        }
+    }
+
+    #[test]
+    fn approval_context_is_bounded() {
+        for (field, max) in [
+            ("action", 200),
+            ("agent", 200),
+            ("machine", 200),
+            ("cwd", 1_024),
+        ] {
+            let check = |value: String| {
+                let mut wire = approval();
+                wire[field] = json!(value);
+                serde_json::from_value::<Block>(wire).unwrap().validate()
+            };
+            check("é".repeat(max)).unwrap();
+            for bad in ["é".repeat(max + 1), " ".into()] {
+                assert_eq!(check(bad).unwrap_err().path, format!("body.{field}"));
+            }
+        }
+    }
+
+    #[test]
+    fn approval_refuses_unknown_fields_and_kinds() {
+        for (field, value) in [("host", "ada-mbp"), ("kind", "delete")] {
+            let mut wire = approval();
+            wire[field] = json!(value);
+            assert!(serde_json::from_value::<Block>(wire).is_err());
         }
     }
 }

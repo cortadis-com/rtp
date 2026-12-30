@@ -224,6 +224,14 @@ fn samples() -> Vec<(String, Shape, Value)> {
             json!({ "v": 1, "type": "block", "body": block_body(kind) }),
         );
     }
+    // An approval with its optional context.
+    add(
+        "block/approval-context.json",
+        Shape::Draft,
+        json!({ "v": 1, "type": "block", "body": {
+        "block": "approval", "task": "t_42", "command": "bun run db:migrate", "body": "Run a command on ada-mbp",
+        "action": "Run a command", "agent": "cc", "machine": "ada-mbp", "cwd": "~/proj", "kind": "execute" } }),
+    );
 
     // Every action kind.
     for (name, body) in actions() {

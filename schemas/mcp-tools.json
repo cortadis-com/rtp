@@ -1598,6 +1598,16 @@
           ],
           "type": "object"
         },
+        "ApprovalKind": {
+          "description": "What kind of step an approval asks for.",
+          "enum": [
+            "execute",
+            "edit",
+            "fetch",
+            "other"
+          ],
+          "type": "string"
+        },
         "Bar": {
           "additionalProperties": false,
           "properties": {
@@ -1677,6 +1687,20 @@
               "additionalProperties": false,
               "description": "A request for a person to approve or deny a step. Answered with `approve` or `deny`.",
               "properties": {
+                "action": {
+                  "description": "A short label for what is asked, such as `Run a command`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agent": {
+                  "description": "The name of the agent that asks.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "block": {
                   "const": "approval",
                   "type": "string"
@@ -1687,6 +1711,30 @@
                 },
                 "command": {
                   "type": "string"
+                },
+                "cwd": {
+                  "description": "The working directory where the step would run.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/ApprovalKind"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "machine": {
+                  "description": "The name of the machine where the step would run.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "task": {
                   "description": "The task this step belongs to, if any.",

@@ -1,0 +1,15 @@
+{
+  "body": {
+    "action": "Run a command",
+    "agent": "cc",
+    "block": "approval",
+    "body": "Run a command on ada-mbp",
+    "command": "bun run db:migrate",
+    "cwd": "~/proj",
+    "kind": "execute",
+    "machine": "ada-mbp",
+    "task": "t_42"
+  },
+  "type": "block",
+  "v": 1
+}
