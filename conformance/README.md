@@ -72,7 +72,7 @@ scenarios saw.
 
 ## Fixtures
 
-83 files under `fixtures/`, listed in `fixtures/manifest.json` with the schema each one
+87 files under `fixtures/`, listed in `fixtures/manifest.json` with the schema each one
 must fit:
 
 | Directory | Files | Schema |
@@ -82,8 +82,8 @@ must fit:
 | `action/` | one draft per action kind (6) | `message.schema.json` |
 | `envelope/` | one per type, plus block states, streaming, untrusted and quarantine (9) | `socket.schema.json#/$defs/Envelope` |
 | `socket/client/` | one per client op (7) | `socket.schema.json#/$defs/ClientFrame` |
-| `socket/server/` | one per server op (13), and an `error` frame per socket code (8) | `socket.schema.json#/$defs/ServerFrame` |
-| `error/` | one REST error body per code (12) | `errors.schema.json` |
+| `socket/server/` | one per server op (13), and an `error` frame per socket code (9) | `socket.schema.json#/$defs/ServerFrame` |
+| `error/` | one REST error body per code (13) | `errors.schema.json` |
 
 `src/fixtures.rs` generates them by parsing each sample into the crate's types and writing
 it back. `tests/fixtures.rs` checks that the files are current, that each one round-trips

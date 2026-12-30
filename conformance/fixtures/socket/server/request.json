@@ -6,8 +6,15 @@
     "assignee_handle": "@ada/cc",
     "blocking": true,
     "checklist": [],
+    "cost": {
+      "runs": 0,
+      "seconds": 0,
+      "tokens": 0,
+      "unknown_runs": 0
+    },
     "created_at": "2026-12-01T09:00:00Z",
     "id": "req_01KAXWB0000000000000000007",
+    "links": [],
     "overdue": false,
     "progress": {
       "done": 0,

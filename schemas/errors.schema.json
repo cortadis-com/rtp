@@ -58,6 +58,11 @@
       "type": "string"
     },
     {
+      "const": "limit_reached",
+      "description": "An entitlement check refused the call. REST answers 402. The error carries `limit`:\nwhich limit, what is allowed, what is in use, the plan, and where to upgrade.",
+      "type": "string"
+    },
+    {
       "const": "internal",
       "description": "The server failed. The message never says why.",
       "type": "string"

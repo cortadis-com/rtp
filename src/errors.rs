@@ -37,13 +37,16 @@ pub enum Code {
     /// the tool out. An approval is posted in the owner's room; once it is approved,
     /// repeating the call with the same arguments runs it once.
     Held,
+    /// An entitlement check refused the call. REST answers 402. The error carries `limit`:
+    /// which limit, what is allowed, what is in use, the plan, and where to upgrade.
+    LimitReached,
     /// The server failed. The message never says why.
     Internal,
 }
 
 impl Code {
     /// Every code, in schema order.
-    pub const ALL: [Code; 12] = [
+    pub const ALL: [Code; 13] = [
         Code::Unauthenticated,
         Code::Forbidden,
         Code::NotFound,
@@ -55,6 +58,7 @@ impl Code {
         Code::RateLimited,
         Code::Unavailable,
         Code::Held,
+        Code::LimitReached,
         Code::Internal,
     ];
 
@@ -71,6 +75,7 @@ impl Code {
             Code::RateLimited => "rate_limited",
             Code::Unavailable => "unavailable",
             Code::Held => "held",
+            Code::LimitReached => "limit_reached",
             Code::Internal => "internal",
         }
     }
